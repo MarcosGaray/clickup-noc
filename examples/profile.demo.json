@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "empresa": {
+    "team_id": "DEMO_TEAM",
+    "nombre": "Empresa Demo"
+  },
+  "workspaces": {
+    "principal": "DEMO_TEAM",
+    "habilitados": ["DEMO_TEAM"]
+  },
+  "canales": {
+    "mcp": true,
+    "api": false
+  },
+  "areas": [
+    {
+      "id": "operaciones",
+      "nombre": "Operaciones",
+      "alcance": "propia",
+      "space_id": "DEMO_SPACE",
+      "folder_ids": ["DEMO_FOLDER_OPERACIONES"],
+      "list_ids": ["DEMO_LIST_OPERACIONES"],
+      "estados": {
+        "abierto": "pendiente",
+        "cerrado": "resuelto"
+      },
+      "campos": {},
+      "responsable_default": "DEMO_USER"
+    },
+    {
+      "id": "desarrollo",
+      "nombre": "Desarrollo",
+      "alcance": "propia",
+      "space_id": "DEMO_SPACE",
+      "folder_ids": ["DEMO_FOLDER_DESARROLLO"],
+      "list_ids": ["DEMO_LIST_DESARROLLO"],
+      "estados": {
+        "abierto": "planificacion",
+        "en_curso": "desarrollo",
+        "cerrado": "finalizado"
+      },
+      "campos": {
+        "tipo": "DEMO_FIELD_TIPO",
+        "area_tecnica": "DEMO_FIELD_AREA",
+        "fecha_inicio": "DEMO_FIELD_FECHA_INICIO",
+        "fecha_fin": "DEMO_FIELD_FECHA_FIN"
+      },
+      "responsable_default": "DEMO_USER"
+    }
+  ],
+  "proyectos": [
+    {
+      "slug": "demo",
+      "root": "C:\\demo",
+      "area": "desarrollo",
+      "list_ids": ["DEMO_LIST_DESARROLLO"]
+    }
+  ],
+  "propuestas": {
+    "list_id": "DEMO_LIST_SOLICITUDES"
+  }
+}

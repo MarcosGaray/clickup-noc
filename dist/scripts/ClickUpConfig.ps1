@@ -1,0 +1,379 @@
+﻿#Requires -Version 5.1
+<#
+.SYNOPSIS
+    Configuración local de clickup-noc.
+
+.DESCRIPTION
+    Rutas, lectura y escritura atómica de profile.json, state.json y grants.json,
+    validación de forma y control de permisos.
+
+    La configuración vive FUERA del motor instalado. Este archivo nunca escribe
+    dentro del directorio de la skill.
+#>
+
+Set-StrictMode -Version Latest
+
+function Get-ClickUpConfigRoot {
+    if ($env:CLICKUP_NOC_HOME -and $env:CLICKUP_NOC_HOME.Trim()) {
+        return [System.IO.Path]::GetFullPath($env:CLICKUP_NOC_HOME)
+    }
+    return (Join-Path $env:USERPROFILE '.config\clickup-noc')
+}
+
+function Get-ClickUpConfigPath {
+    param([Parameter(Mandatory = $true)][string]$Name)
+    return (Join-Path (Get-ClickUpConfigRoot) $Name)
+}
+
+function Get-Prop {
+    param($Object, [string]$Name, $Default = $null)
+    if ($null -eq $Object) { return $Default }
+    $prop = $Object.PSObject.Properties[$Name]
+    if ($null -eq $prop) { return $Default }
+    if ($null -eq $prop.Value) { return $Default }
+    return $prop.Value
+}
+
+function Read-ClickUpJson {
+    param([Parameter(Mandatory = $true)][string]$Path)
+    if (-not (Test-Path -LiteralPath $Path)) { return $null }
+    $raw = [System.IO.File]::ReadAllText($Path, [System.Text.Encoding]::UTF8)
+    if ([string]::IsNullOrWhiteSpace($raw)) { return $null }
+    return ($raw | ConvertFrom-Json)
+}
+
+function Write-ClickUpJson {
+    param(
+        [Parameter(Mandatory = $true)][string]$Path,
+        [Parameter(Mandatory = $true)]$Object
+    )
+    $dir = Split-Path -Parent $Path
+    if (-not (Test-Path -LiteralPath $dir)) {
+        New-Item -ItemType Directory -Path $dir -Force | Out-Null
+    }
+    $json = $Object | ConvertTo-Json -Depth 12
+    $tmp = "$Path.tmp"
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    [System.IO.File]::WriteAllText($tmp, $json, $utf8)
+    Move-Item -LiteralPath $tmp -Destination $Path -Force
+}
+
+function New-ClickUpConfig {
+    <#
+    .SYNOPSIS
+        Crea la configuración si no existe. Nunca sobrescribe.
+    #>
+    param([switch]$Force)
+
+    $root = Get-ClickUpConfigRoot
+    foreach ($d in @($root, (Join-Path $root 'proposals'), (Join-Path $root 'pending_registry'), (Join-Path $root '_conflicts'))) {
+        if (-not (Test-Path -LiteralPath $d)) {
+            New-Item -ItemType Directory -Path $d -Force | Out-Null
+        }
+    }
+
+    $profilePath = Join-Path $root 'profile.json'
+    if (-not (Test-Path -LiteralPath $profilePath) -or $Force) {
+        $skeleton = [ordered]@{
+            schema_version = 1
+            empresa        = [ordered]@{ team_id = ''; nombre = '' }
+            workspaces     = [ordered]@{ principal = ''; habilitados = @() }
+            canales        = [ordered]@{ mcp = $true; api = $false }
+            areas          = @()
+            proyectos      = @()
+            propuestas     = [ordered]@{ list_id = '' }
+        }
+        Write-ClickUpJson -Path $profilePath -Object $skeleton
+    }
+
+    $statePath = Join-Path $root 'state.json'
+    if (-not (Test-Path -LiteralPath $statePath) -or $Force) {
+        $state = [ordered]@{
+            setup  = [ordered]@{ paso = 'no_iniciado'; completo = $false; fecha = $null }
+            motor  = [ordered]@{ version = '0.0.0'; perfil_esquema = 1 }
+            reglas = [ordered]@{ aceptadas = @(); version_manifiesto = '' }
+        }
+        Write-ClickUpJson -Path $statePath -Object $state
+    }
+
+    $grantsPath = Join-Path $root 'grants.json'
+    if (-not (Test-Path -LiteralPath $grantsPath) -or $Force) {
+        $grants = [ordered]@{ schema_version = 1; grants = @() }
+        Write-ClickUpJson -Path $grantsPath -Object $grants
+    }
+
+    return $root
+}
+
+function Get-ClickUpProfile {
+    return (Read-ClickUpJson -Path (Get-ClickUpConfigPath 'profile.json'))
+}
+
+function Get-ClickUpState {
+    return (Read-ClickUpJson -Path (Get-ClickUpConfigPath 'state.json'))
+}
+
+function Get-ClickUpGrantsDocument {
+    $doc = Read-ClickUpJson -Path (Get-ClickUpConfigPath 'grants.json')
+    if ($null -eq $doc) {
+        return [pscustomobject]@{ schema_version = 1; grants = @() }
+    }
+    return $doc
+}
+
+function Test-ClickUpSetupComplete {
+    $state = Get-ClickUpState
+    if ($null -eq $state) { return $false }
+    $setup = Get-Prop $state 'setup'
+    if ($null -eq $setup) { return $false }
+    return ((Get-Prop $setup 'completo' $false) -eq $true)
+}
+
+function Set-ClickUpSetupStep {
+    param(
+        [Parameter(Mandatory = $true)][string]$Step,
+        [switch]$Complete
+    )
+    $state = Get-ClickUpState
+    if ($null -eq $state) { throw 'No existe state.json. Ejecutá New-ClickUpConfig primero.' }
+    $setup = $state.setup
+    $setup.paso = $Step
+    $setup.completo = [bool]$Complete
+    if ($Complete) { $setup.fecha = (Get-Date).ToString('o') }
+    Write-ClickUpJson -Path (Get-ClickUpConfigPath 'state.json') -Object $state
+}
+
+function Test-ClickUpProfileShape {
+    <#
+    .SYNOPSIS
+        Validación mínima del perfil. Devuelve una lista de errores.
+    #>
+    param($Profile)
+
+    $errors = New-Object System.Collections.ArrayList
+
+    if ($null -eq $Profile) {
+        [void]$errors.Add('profile.json no existe o está vacío.')
+        return , $errors
+    }
+
+    if ((Get-Prop $Profile 'schema_version' 0) -ne 1) {
+        [void]$errors.Add('schema_version debe ser 1.')
+    }
+
+    $empresa = Get-Prop $Profile 'empresa'
+    if ($null -eq $empresa) {
+        [void]$errors.Add('Falta empresa.')
+    }
+    else {
+        if (-not (Get-Prop $empresa 'team_id' '')) { [void]$errors.Add('Falta empresa.team_id.') }
+        if (-not (Get-Prop $empresa 'nombre' '')) { [void]$errors.Add('Falta empresa.nombre.') }
+    }
+
+    $workspaces = Get-Prop $Profile 'workspaces'
+    if ($null -eq $workspaces) {
+        [void]$errors.Add('Falta workspaces.')
+    }
+    else {
+        $principal = Get-Prop $workspaces 'principal' ''
+        if (-not $principal) { [void]$errors.Add('Falta workspaces.principal.') }
+        $habilitados = @(Get-Prop $workspaces 'habilitados' @())
+        if ($principal -and ($habilitados -notcontains $principal)) {
+            [void]$errors.Add('workspaces.habilitados debe incluir el workspace principal.')
+        }
+    }
+
+    $canales = Get-Prop $Profile 'canales'
+    if ($null -eq $canales) { [void]$errors.Add('Falta canales.') }
+
+    $areas = @(Get-Prop $Profile 'areas' @())
+    if ($areas.Count -eq 0) {
+        [void]$errors.Add('Debe haber al menos un área.')
+    }
+    $seen = @{}
+    foreach ($area in $areas) {
+        $id = Get-Prop $area 'id' ''
+        if (-not $id) {
+            [void]$errors.Add('Un área no tiene id.')
+            continue
+        }
+        if ($id -notmatch '^[a-z0-9-]+$') {
+            [void]$errors.Add("Área '$id': el id solo admite minúsculas, números y guiones.")
+        }
+        if ($seen.ContainsKey($id)) {
+            [void]$errors.Add("Área '$id' duplicada.")
+        }
+        $seen[$id] = $true
+        if (-not (Get-Prop $area 'nombre' '')) { [void]$errors.Add("Área '$id': falta nombre.") }
+        $alcance = Get-Prop $area 'alcance' ''
+        if ($alcance -notin @('propia', 'ajena')) {
+            [void]$errors.Add("Área '$id': alcance debe ser propia o ajena.")
+        }
+        $lists = @(Get-Prop $area 'list_ids' @())
+        if ($lists.Count -eq 0) { [void]$errors.Add("Área '$id': falta al menos una lista.") }
+    }
+
+    foreach ($proyecto in @(Get-Prop $Profile 'proyectos' @())) {
+        $slug = Get-Prop $proyecto 'slug' ''
+        if (-not $slug) { [void]$errors.Add('Un proyecto no tiene slug.') }
+        if (-not (Get-Prop $proyecto 'root' '')) { [void]$errors.Add("Proyecto '$slug': falta root.") }
+        if (-not (Get-Prop $proyecto 'area' '')) { [void]$errors.Add("Proyecto '$slug': falta area.") }
+    }
+
+    return , $errors
+}
+
+function Get-ClickUpArea {
+    param([Parameter(Mandatory = $true)][string]$Id)
+    $profile = Get-ClickUpProfile
+    foreach ($a in @(Get-Prop $profile 'areas' @())) {
+        if ((Get-Prop $a 'id' '') -eq $Id) { return $a }
+    }
+    return $null
+}
+
+function Get-ClickUpAreaForList {
+    param([Parameter(Mandatory = $true)][string]$ListId)
+    $profile = Get-ClickUpProfile
+    foreach ($a in @(Get-Prop $profile 'areas' @())) {
+        if ((@(Get-Prop $a 'list_ids' @())) -contains $ListId) { return $a }
+    }
+    return $null
+}
+
+function Resolve-ClickUpProject {
+    param([Parameter(Mandatory = $true)][string]$Path)
+    $full = [System.IO.Path]::GetFullPath($Path).TrimEnd('\')
+    $profile = Get-ClickUpProfile
+    $best = $null
+    $bestLength = -1
+    foreach ($p in @(Get-Prop $profile 'proyectos' @())) {
+        $root = (Get-Prop $p 'root' '').TrimEnd('\')
+        if (-not $root) { continue }
+        if ($full -eq $root -or $full.StartsWith($root + '\', [System.StringComparison]::OrdinalIgnoreCase)) {
+            if ($root.Length -gt $bestLength) {
+                $best = $p
+                $bestLength = $root.Length
+            }
+        }
+    }
+    return $best
+}
+
+function Assert-ClickUpWriteAllowed {
+    <#
+    .SYNOPSIS
+        Puerta de escritura. Lanza excepción si no corresponde.
+    #>
+    param(
+        [Parameter(Mandatory = $true)][string]$ListId,
+        [Parameter(Mandatory = $true)]
+        [ValidateSet('crear', 'actualizar', 'cerrar', 'comentar', 'time_tracking', 'archivar', 'eliminar')]
+        [string]$Operation,
+        [switch]$ConfirmDestructive
+    )
+
+    if (-not (Test-ClickUpSetupComplete)) {
+        throw 'La configuración no está completa. Solo se permite la entrevista de configuración.'
+    }
+
+    if ($Operation -in @('archivar', 'eliminar') -and -not $ConfirmDestructive) {
+        throw "La operación '$Operation' exige confirmación explícita en el momento de la acción."
+    }
+
+    $doc = Get-ClickUpGrantsDocument
+    $now = Get-Date
+    $found = $false
+
+    foreach ($g in @(Get-Prop $doc 'grants' @())) {
+        if ((Get-Prop $g 'list_id' '') -ne $ListId) { continue }
+        if ((Get-Prop $g 'estado' '') -ne 'vigente') { continue }
+
+        $vence = Get-Prop $g 'vigencia'
+        if ($vence) {
+            try {
+                if ([datetime]$vence -lt $now) { continue }
+            }
+            catch {
+                continue
+            }
+        }
+
+        $ops = @(Get-Prop $g 'operaciones' @())
+        if ($ops -contains $Operation) {
+            $found = $true
+            break
+        }
+    }
+
+    if (-not $found) {
+        throw "Sin permiso para '$Operation' sobre la lista $ListId. Pedí autorización y registrala con Add-ClickUpGrant."
+    }
+}
+
+function Add-ClickUpGrant {
+    param(
+        [Parameter(Mandatory = $true)][string]$ListId,
+        [Parameter(Mandatory = $true)][string[]]$Operations,
+        [ValidateSet('propia', 'ajena')][string]$Scope = 'propia',
+        [string]$Motive = '',
+        [string]$Expires = $null,
+        [string]$GrantedBy = ''
+    )
+
+    $doc = Get-ClickUpGrantsDocument
+    $grants = New-Object System.Collections.ArrayList
+    foreach ($g in @(Get-Prop $doc 'grants' @())) { [void]$grants.Add($g) }
+
+    $existing = $null
+    foreach ($g in $grants) {
+        if ((Get-Prop $g 'list_id' '') -eq $ListId -and
+            (Get-Prop $g 'alcance' '') -eq $Scope -and
+            (Get-Prop $g 'estado' '') -eq 'vigente') {
+            $existing = $g
+            break
+        }
+    }
+
+    if ($null -ne $existing) {
+        $merged = @(@(Get-Prop $existing 'operaciones' @()) + $Operations | Select-Object -Unique)
+        $existing.operaciones = @($merged)
+        if ($Motive) { $existing.motivo = $Motive }
+        if ($Expires) { $existing.vigencia = $Expires }
+    }
+    else {
+        $grant = [ordered]@{
+            id           = [guid]::NewGuid().ToString()
+            list_id      = $ListId
+            alcance      = $Scope
+            operaciones  = @($Operations | Select-Object -Unique)
+            otorgado_por = $GrantedBy
+            fecha        = (Get-Date).ToString('o')
+            motivo       = $Motive
+            vigencia     = $Expires
+            estado       = 'vigente'
+        }
+        [void]$grants.Add([pscustomobject]$grant)
+    }
+
+    $out = [ordered]@{ schema_version = 1; grants = @($grants) }
+    Write-ClickUpJson -Path (Get-ClickUpConfigPath 'grants.json') -Object $out
+}
+
+function Revoke-ClickUpGrant {
+    param([Parameter(Mandatory = $true)][string]$Id)
+
+    $doc = Get-ClickUpGrantsDocument
+    $grants = @(Get-Prop $doc 'grants' @())
+    $found = $false
+    foreach ($g in $grants) {
+        if ((Get-Prop $g 'id' '') -eq $Id) {
+            $g.estado = 'revocado'
+            $found = $true
+        }
+    }
+    if (-not $found) { throw "No existe el permiso $Id." }
+
+    $out = [ordered]@{ schema_version = 1; grants = @($grants) }
+    Write-ClickUpJson -Path (Get-ClickUpConfigPath 'grants.json') -Object $out
+}

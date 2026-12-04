@@ -1,0 +1,89 @@
+# Referencia de API
+
+Endpoints y trampas conocidas. No es la especificación completa: para eso está la documentación oficial.
+
+## Base
+
+```
+https://api.clickup.com/api/v2
+```
+
+Autenticación: encabezado `Authorization` con el token personal. El token no tiene permisos granulares: hereda todos los del usuario.
+
+## Jerarquía
+
+```
+Workspace (team)  ->  Space  ->  Folder  ->  List  ->  Task
+```
+
+- **Workspace** y **team** son lo mismo: la UI dice workspace, la API dice team.
+- **Folder** agrupa listas y no contiene tareas.
+- **List** es la unidad de estados, campos y automatizaciones. Única ubicación válida de una tarea.
+
+## Endpoints
+
+| Acción | Endpoint |
+|---|---|
+| Workspace actual | `GET team` |
+| Usuario | `GET user` |
+| Tareas de una lista | `GET team/{team_id}/task?list_ids[]={list_id}&page=0&subtasks=true&include_closed=true` |
+| Tarea puntual | `GET task/{task_id}` |
+| Crear tarea | `POST list/{list_id}/task` |
+| Actualizar tarea | `PUT task/{task_id}` |
+| Establecer un campo | `POST task/{task_id}/field/{field_id}` |
+| Lista | `GET list/{list_id}` |
+| Campos de una lista, incluidos los heredados | `GET list/{list_id}/field` |
+| Carpeta | `GET folder/{folder_id}` |
+| Estados y campos | estados en `GET list/{list_id}`; campos en `GET list/{list_id}/field` |
+| Comentarios | `GET task/{task_id}/comment` |
+
+Paginación: 100 por página. Cortar en última página o con menos de 100.
+
+## Trampas conocidas
+
+### El endpoint de lista puede truncar
+
+`GET list/{list_id}/task` puede devolver menos elementos y marcar última página antes de tiempo. Para inventarios usar siempre el endpoint de team con `list_ids[]`.
+
+### Booleanos de query en minúscula
+
+`include_closed=True` se interpreta como falso. Escribir `include_closed=true`.
+
+### Los campos personalizados no se actualizan por `PUT task`
+
+`PUT task/{id}` con `custom_fields` puede ignorar los valores sin error. Usar `POST task/{id}/field/{field_id}` por campo.
+
+### Un campo de fecha no muestra la hora por defecto
+
+El payload necesita declararlo:
+
+```json
+{ "value": 1796215500000, "value_options": { "time": true } }
+```
+
+`GET task` **no** devuelve `value_options`: que la hora se vea solo se confirma en la interfaz.
+
+### El contenedor de elementos compartidos no aparece al listar spaces
+
+`GET team/{id}/space` puede devolver una lista vacía aunque el usuario acceda a listas y carpetas. Resolver la jerarquía desde una lista o carpeta conocida hacia arriba.
+
+### `GET list` no devuelve los campos personalizados
+
+`GET list/{id}` trae estados pero no campos. Los campos, incluidos los heredados de carpeta, se leen con `GET list/{id}/field`. Los campos a nivel space pueden devolver 401 aunque la lista sea accesible: en ese caso se usa el endpoint de la lista.
+
+### Codificación
+
+Bytes UTF-8 con `charset=utf-8` al escribir; decodificación UTF-8 explícita al leer. Un texto con acentos guardado mal produce U+FFFD y es un dato corrupto.
+
+### Límites
+
+100 solicitudes por minuto en planes Business. El error incluye cuándo reintentar. Un reintento por operación.
+
+## Campos de fecha: qué guardar
+
+| Dato | Origen |
+|---|---|
+| Fecha de planificación | Inicio de la planificación, con hora |
+| Fecha de inicio de desarrollo | Paso a desarrollo, con hora |
+| Fecha de fin de desarrollo | Cierre, con hora |
+| Fecha de cierre automática | La plataforma. **No** es fuente de verdad |

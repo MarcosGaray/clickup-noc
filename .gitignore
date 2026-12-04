@@ -1,0 +1,14 @@
+# Configuración local: nunca se versiona
+profile.json
+grants.json
+state.json
+token
+_conflicts/
+proposals/
+pending_registry/
+
+# Artefactos
+*.zip
+*.log
+.env
+.env.*

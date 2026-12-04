@@ -1,0 +1,3 @@
+# Sin normalización de fin de línea: el manifiesto guarda hashes del árbol de trabajo.
+# Convertir CRLF/LF entre máquinas rompería la verificación de integridad.
+* -text

@@ -1,0 +1,30 @@
+{
+    "version":  "1.2.0",
+    "generated":  "2026-12-04T12:15:22.9829964-03:00",
+    "files":  {
+                  "areas/_template.md":  "853eae289fea21e7fc5f5768a5c661f8709d7390b6b01734c5dbb0797ff06ab1",
+                  "reference/clickup-api.md":  "41cb76b6a080281cab897d39cf2207eaeb0d627c914fd2392fbcab6f1c69ead0",
+                  "rules/00-principles.md":  "3f4c82bdcac32fda4d21f7f32a19c8dd671a63ad6950ccf6af5ac5cd199b6787",
+                  "rules/01-auth-mcp.md":  "4cc1c8b300ef2c15e94c49983cd55d988612683b286226131f12af9628d699be",
+                  "rules/02-auth-api.md":  "166b529c97381b52df76ba5860af14b197157d5300e70ef36f3486e7ba13326e",
+                  "rules/03-call-economy.md":  "bcac97aa76ca02095734423ad95194f6a76d774b841e79e552d8d1c4064d3046",
+                  "rules/04-tasks.md":  "7457b567ee3f18846080f4279b842fb2fd184c0d13e1129ece03de9230f6897f",
+                  "rules/05-evidence.md":  "1c5f862354ae75a4e28bb8fc8a1e276b1079a2c8c3b9c06be3f6bc5a378a99fa",
+                  "rules/06-audit.md":  "acc959ee6470d991f41697f34d0d10f418c44d4a9b7fc3e9aa6fbe6cd1d45009",
+                  "rules/07-escalation.md":  "74b5de86897d8c6a70ea1530e0dcac676e73b082188f7e86e21346ef0a63b84e",
+                  "rules/08-time.md":  "598a3f7cec9d418a6d3514857c4a96d591191d4c14c0497c7d5f3c8fe01a2c75",
+                  "rules-manifest.json":  "1fb93acacc6b4e1170e49da71cc793ff809abc7dc66e8b029633a14d3d3f9c17",
+                  "scripts/ClickUpApi.ps1":  "623d666d4cc04347dffb4538f6e7abb47125a0cdc5f3821623c71406b3797145",
+                  "scripts/ClickUpConfig.ps1":  "5c5a477a8347fd4355bbe8f7002f61749d8482a688b3a0988108b77dfffdc697",
+                  "scripts/ClickUpTime.ps1":  "db38c1e5ce5e72d6cf3a64cb03c2ec8fa795396fd68a82a7551d69f8d9a1e84b",
+                  "scripts/doctor.ps1":  "4bafe8b6872b856f26532809078c9a4bb6740ff5c43ecc85cbba368b26ef31b4",
+                  "SKILL.md":  "6846622209d11d2f9d3ba81efb510c81368c692659839fad8017cc879659cfdc",
+                  "workflows/audit.md":  "f29e1fa1a19d4b5d1ac5d3b6b7eab07b44ffc310e100930f6bf8f06a0f201f91",
+                  "workflows/close-task.md":  "49ff01189d15034ffa7dc9751f907d080b4ac3fbde5cd4e38e6224da9d3599f9",
+                  "workflows/create-task.md":  "d91d9fde44c0e0f97f206acbcc0d16de348e6706986fd0e86014c7dbad5fe66f",
+                  "workflows/propose-change.md":  "ba1d9a30bf70455305acbc0b1c39ef4c79c01dda6c2d2463f0a642590698cdad",
+                  "workflows/setup-interview.md":  "3e3f938bad0df0a3b68bf93845e31d1e585cd40c4bda9878deb02c98821afeba",
+                  "workflows/track-time.md":  "68974567409d723087a978fe58df4b06c04f2b4bf82bd5b0c49205d7cd0df821",
+                  "workflows/update-engine.md":  "4464c050b4bfbb10ca209b8a216e4db1b9b8ff61cc9dfa20c5158a2ad706488b"
+              }
+}

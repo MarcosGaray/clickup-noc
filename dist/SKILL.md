@@ -1,0 +1,106 @@
+---
+name: clickup-noc
+description: Opera espacios de trabajo ClickUp con guardarraíles verificables. Úsala para crear, actualizar, cerrar o auditar tareas, para configurar la skill en una máquina nueva, para otorgar o revocar permisos por lista y operación, o para diagnosticar estados, campos y jerarquía.
+---
+
+# clickup-noc
+
+## Precondición
+
+Si `state.json` no existe, o `setup.completo` no es `true`, la **única** acción permitida es ejecutar `workflows/setup-interview.md`.
+
+Está prohibido leer tareas, escribir, otorgar permisos o auditar antes de completar la entrevista. Si el usuario pide algo distinto, respondé que primero hay que configurar y ofrecé empezar.
+
+## Precedencia
+
+1. **Skill del proyecto:** `<raíz>/.agents/skills/clickup-noc-<slug>/SKILL.md` con `extends: clickup-noc`.
+2. **Esta skill (global).**
+3. **Defaults del motor.**
+
+La del proyecto gana en reglas de dominio: qué se hace, dónde, con qué estados y con qué nombres.
+
+Esta skill retiene el piso de plataforma: transporte, credenciales, codificación, y la prohibición de eliminar o archivar sin confirmación (`GRD-04`). Una skill de proyecto no puede desactivarlo.
+
+Si existe un skill de ClickUp en el proyecto **sin** `extends`, no se mezcla: preguntar cuál usar.
+
+Cuando aplique una regla del proyecto, decilo: "aplicando la skill del proyecto <slug>".
+
+## Orden de lectura
+
+| Necesito | Archivo |
+|---|---|
+| Configurar por primera vez | `workflows/setup-interview.md` |
+| Reglas del proyecto actual | `.agents/skills/clickup-noc-<slug>/SKILL.md` |
+| Crear una tarea | `workflows/create-task.md` |
+| Cerrar una tarea | `workflows/close-task.md` |
+| Auditar el espacio | `workflows/audit.md` |
+| Registrar tiempo | `workflows/track-time.md` |
+| Proponer un cambio a esta skill | `workflows/propose-change.md` |
+| Actualizar el motor | `workflows/update-engine.md` |
+| Entender una regla | `rules/<archivo>.md` |
+| Endpoints, campos y errores | `reference/clickup-api.md` |
+
+No leas todo. Leé el archivo del caso y las reglas que ese archivo cite.
+
+## Reglas no negociables
+
+1. **Sin acciones proactivas.** No escribas, no crees, no cierres y no muevas nada que el usuario no haya pedido. Ante ambigüedad, preguntá. `rules/00-principles.md`.
+2. **Escritura solo con permiso.** Cada lista y cada operación necesitan un permiso registrado. Sin permiso, solo lectura. `rules/00-principles.md`.
+3. **Fuera del área propia, siempre preguntar.** Un área ajena se lee, pero no se escribe sin autorización explícita en ese momento, salvo permiso permanente registrado. `rules/07-escalation.md`.
+4. **Evidencia en el cuerpo, no en comentarios.** Los comentarios solo se crean si el usuario los pide. `rules/05-evidence.md`.
+5. **Fechas de ciclo de vida con hora.** Fecha y hora, zona del usuario, `value_options.time = true`. `rules/04-tasks.md`.
+6. **Nunca eliminar ni archivar** sin confirmación explícita en el momento, incluso con permiso. `rules/00-principles.md`.
+7. **Si el diagnóstico falla, no se escribe.** `doctor.ps1` con error deja la skill en modo lectura. `rules/06-audit.md`.
+8. **Cuerpo por sección.** Se reemplaza solo la sección que cambia. El reemplazo total requiere pedido explícito. `rules/05-evidence.md`.
+
+## Matriz de canales
+
+| Operación | Canal |
+|---|---|
+| Crear o actualizar una tarea | MCP |
+| Mismo cambio en varias tareas | MCP, operación masiva |
+| Configuración de estados, campos o vistas | MCP, operador |
+| Búsqueda | MCP |
+| Registrar tiempo | Local, luego API con entrada manual |
+| Cronómetro nativo | Prohibido. Solo lectura, nunca iniciar ni detener |
+| Fechas con hora | API |
+| Barrido de más de 20 tareas | API |
+| Verificación masiva | API |
+| Resto de la sesión tras agotar el MCP | API |
+
+El canal API requiere token registrado. Si no hay token, todo se hace por MCP. `rules/03-call-economy.md`.
+
+## Rutas
+
+```
+Motor    %USERPROFILE%\.config\opencode\skill\clickup-noc\
+Config   %USERPROFILE%\.config\clickup-noc\
+```
+
+La configuración nunca se edita desde el motor. `profile.json`, `grants.json` y `state.json` son del usuario.
+
+## Antes de cualquier escritura
+
+```
+1. doctor.ps1                    -> debe estar en verde
+2. Test-ClickUpGrant             -> lista + operación
+3. Mostrar al usuario qué se va a hacer
+4. Ejecutar
+5. Verificar el resultado con una lectura puntual
+```
+
+Si falta cualquiera de los pasos, no se escribe.
+
+## Cierre de una tarea
+
+Estado final, `Fecha Fin Desarrollo` con hora, evidencia en `## Evidencia`, y el cuerpo sin perder secciones existentes. Detalle en `workflows/close-task.md`.
+
+## Tiempo
+
+El cronómetro nativo es único por usuario: arrancar uno detiene el anterior. El agente **no lo usa**.
+
+Registra local, por sesión, y envía entradas manuales por API. Fases: planificación, desarrollo, pruebas.
+
+La fecha de planificación sale del inicio real del trabajo, no del momento en que se creó la tarea.
+
+Detalle en `rules/08-time.md` y `workflows/track-time.md`.

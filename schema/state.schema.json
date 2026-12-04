@@ -1,0 +1,41 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://example.invalid/clickup-noc/state.schema.json",
+  "title": "Estado de clickup-noc",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["setup", "motor", "reglas"],
+  "properties": {
+    "setup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["paso", "completo"],
+      "properties": {
+        "paso": {
+          "type": "string",
+          "enum": ["no_iniciado", "mcp_ok", "lectura_ok", "rol", "areas", "proyectos", "completo"]
+        },
+        "completo": { "type": "boolean" },
+        "fecha": { "type": ["string", "null"] }
+      }
+    },
+    "motor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "perfil_esquema"],
+      "properties": {
+        "version": { "type": "string" },
+        "perfil_esquema": { "type": "integer" }
+      }
+    },
+    "reglas": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["aceptadas", "version_manifiesto"],
+      "properties": {
+        "aceptadas": { "type": "array", "items": { "type": "string" } },
+        "version_manifiesto": { "type": "string" }
+      }
+    }
+  }
+}

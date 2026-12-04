@@ -1,0 +1,102 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://example.invalid/clickup-noc/profile.schema.json",
+  "title": "Perfil de clickup-noc",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "empresa", "workspaces", "canales", "areas"],
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1 },
+    "empresa": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["team_id", "nombre"],
+      "properties": {
+        "team_id": { "type": "string", "minLength": 1 },
+        "nombre": { "type": "string", "minLength": 1 }
+      }
+    },
+    "workspaces": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["principal", "habilitados"],
+      "properties": {
+        "principal": { "type": "string", "minLength": 1 },
+        "habilitados": {
+          "type": "array",
+          "items": { "type": "string" },
+          "uniqueItems": true
+        }
+      }
+    },
+    "canales": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mcp", "api"],
+      "properties": {
+        "mcp": { "type": "boolean" },
+        "api": { "type": "boolean" }
+      }
+    },
+    "areas": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "nombre", "alcance", "list_ids"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+          "nombre": { "type": "string", "minLength": 1 },
+          "alcance": { "type": "string", "enum": ["propia", "ajena"] },
+          "space_id": { "type": "string" },
+          "folder_ids": { "type": "array", "items": { "type": "string" } },
+          "list_ids": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+          "estados": {
+            "type": "object",
+            "additionalProperties": { "type": "string" }
+          },
+          "campos": {
+            "type": "object",
+            "additionalProperties": { "type": "string" }
+          },
+          "responsable_default": { "type": "string" }
+        }
+      }
+    },
+    "proyectos": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["slug", "root", "area"],
+        "properties": {
+          "slug": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+          "root": { "type": "string", "minLength": 1 },
+          "area": { "type": "string" },
+          "skill": { "type": "string" },
+          "list_ids": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "propuestas": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "list_id": { "type": "string" }
+      }
+    },
+    "time": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "min_segundos": { "type": "integer", "minimum": 0 },
+        "fases": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["planificacion", "desarrollo", "pruebas"] },
+          "uniqueItems": true
+        }
+      }
+    }
+  }
+}

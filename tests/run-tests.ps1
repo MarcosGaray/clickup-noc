@@ -1,0 +1,458 @@
+﻿#Requires -Version 5.1
+<#
+.SYNOPSIS
+    Tests de clickup-noc.
+
+.DESCRIPTION
+    Verifica manifiesto, validación de perfil, instalación, actualización,
+    respaldo de conflictos, puerta de permisos y tamaño de SKILL.md.
+
+    No toca el workspace real ni requiere token.
+#>
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+
+$repoRoot = Split-Path -Parent $PSScriptRoot
+$script:passed = 0
+$script:failed = 0
+$script:failures = New-Object System.Collections.ArrayList
+
+function Assert-True {
+    param([bool]$Condition, [string]$Message)
+    if (-not $Condition) { throw $Message }
+}
+
+function Assert-Equal {
+    param($Expected, $Actual, [string]$Message)
+    if ($Expected -ne $Actual) { throw "$Message (esperado: $Expected, actual: $Actual)" }
+}
+
+function Test-Case {
+    param([string]$Name, [scriptblock]$Body)
+    try {
+        & $Body
+        $script:passed++
+        Write-Host ("  OK   {0}" -f $Name) -ForegroundColor Green
+    }
+    catch {
+        $script:failed++
+        [void]$script:failures.Add("$Name -> $($_.Exception.Message)")
+        Write-Host ("  FAIL {0}: {1}" -f $Name, $_.Exception.Message) -ForegroundColor Red
+    }
+}
+
+function Read-JsonFile {
+    param([string]$Path)
+    return ([System.IO.File]::ReadAllText($Path, [System.Text.Encoding]::UTF8) | ConvertFrom-Json)
+}
+
+$exeName = if ($PSVersionTable.PSEdition -eq 'Core') { 'pwsh.exe' } else { 'powershell.exe' }
+$exe = Join-Path $PSHOME $exeName
+
+function Invoke-RepoScript {
+    param([string]$RelativePath, [string[]]$Arguments = @())
+    & $exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repoRoot $RelativePath) @Arguments | Out-Null
+    return $LASTEXITCODE
+}
+
+$tempRoot = Join-Path $env:TEMP ("clickup-noc-test-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
+New-Item -ItemType Directory -Path $tempRoot -Force | Out-Null
+$env:CLICKUP_NOC_HOME = Join-Path $tempRoot 'config'
+
+try {
+    Write-Host ''
+    Write-Host 'Manifiesto y layout'
+
+    Test-Case 'el manifiesto cubre todos los archivos de dist' {
+        $manifest = Read-JsonFile (Join-Path $repoRoot 'dist\MANIFEST.json')
+        $declared = @($manifest.files.PSObject.Properties.Name | Sort-Object)
+        $actual = @(Get-ChildItem -LiteralPath (Join-Path $repoRoot 'dist') -Recurse -File |
+                Where-Object { $_.Name -ne 'MANIFEST.json' } |
+                ForEach-Object { $_.FullName.Substring((Join-Path $repoRoot 'dist').Length).TrimStart('\') -replace '\\', '/' } |
+                Sort-Object)
+        Assert-Equal $actual.Count $declared.Count 'cantidad de archivos'
+        foreach ($file in $actual) {
+            Assert-True ($declared -contains $file) "archivo sin declarar: $file"
+        }
+    }
+
+    Test-Case 'el manifiesto declara una versión' {
+        $manifest = Read-JsonFile (Join-Path $repoRoot 'dist\MANIFEST.json')
+        $version = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'VERSION'), [System.Text.Encoding]::UTF8).Trim()
+        Assert-Equal $version ([string]$manifest.version) 'versión del manifiesto'
+    }
+
+    Test-Case 'SKILL.md no supera 150 líneas' {
+        $lines = [System.IO.File]::ReadAllLines((Join-Path $repoRoot 'dist\SKILL.md'), [System.Text.Encoding]::UTF8)
+        Assert-True ($lines.Length -le 150) "tiene $($lines.Length) líneas"
+    }
+
+    Test-Case 'todos los .ps1 tienen BOM UTF-8' {
+        $scripts = Get-ChildItem -LiteralPath $repoRoot -Recurse -Filter *.ps1 -File | Where-Object { $_.FullName -notmatch '\\(\.git|bin|obj)\\' }
+        foreach ($s in $scripts) {
+            $bytes = [System.IO.File]::ReadAllBytes($s.FullName)
+            $hasBom = ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF)
+            Assert-True $hasBom "sin BOM UTF-8: $($s.Name). PowerShell 5.1 lee mal los acentos sin BOM."
+        }
+    }
+
+    Test-Case 'el manifiesto de reglas es consistente' {
+        $rules = Read-JsonFile (Join-Path $repoRoot 'dist\rules-manifest.json')
+        $ids = @()
+        foreach ($rule in @($rules.rules)) {
+            Assert-True ([bool]$rule.id) 'regla sin id'
+            Assert-True ($ids -notcontains $rule.id) "id duplicado: $($rule.id)"
+            $ids += $rule.id
+            $file = Join-Path (Join-Path $repoRoot 'dist') ($rule.file -replace '/', '\')
+            Assert-True (Test-Path -LiteralPath $file) "archivo inexistente: $($rule.file)"
+        }
+        Assert-True ($ids.Count -ge 30) "solo $($ids.Count) reglas"
+        Assert-True ($ids -contains 'GRD-07') 'falta GRD-07 de precedencia'
+    }
+
+    Test-Case 'ningún archivo del repo contiene identificadores reales' {
+        $code = Invoke-RepoScript 'scripts\scan-secrets.ps1' @('-Path', $repoRoot)
+        Assert-Equal 0 $code 'scan-secrets'
+    }
+
+    Write-Host ''
+    Write-Host 'Contrato de datos'
+
+    . (Join-Path $repoRoot 'dist\scripts\ClickUpConfig.ps1')
+    . (Join-Path $repoRoot 'dist\scripts\ClickUpTime.ps1')
+
+    Test-Case 'el perfil de ejemplo es válido' {
+        $demo = Read-JsonFile (Join-Path $repoRoot 'examples\profile.demo.json')
+        $errors = Test-ClickUpProfileShape -Profile $demo
+        Assert-Equal 0 $errors.Count (($errors | Select-Object -First 3) -join ' | ')
+    }
+
+    Test-Case 'un perfil sin áreas se rechaza' {
+        $demo = Read-JsonFile (Join-Path $repoRoot 'examples\profile.demo.json')
+        $demo.areas = @()
+        $errors = Test-ClickUpProfileShape -Profile $demo
+        Assert-True ($errors.Count -gt 0) 'debería rechazarse'
+    }
+
+    Test-Case 'un perfil con área duplicada se rechaza' {
+        $demo = Read-JsonFile (Join-Path $repoRoot 'examples\profile.demo.json')
+        $demo.areas = @($demo.areas[0], $demo.areas[0])
+        $errors = Test-ClickUpProfileShape -Profile $demo
+        Assert-True ($errors.Count -gt 0) 'debería rechazarse'
+    }
+
+    Write-Host ''
+    Write-Host 'Instalación y actualización'
+
+    $target = Join-Path $tempRoot 'skill'
+
+    Test-Case 'instalación limpia' {
+        $code = Invoke-RepoScript 'scripts\install.ps1' @('-TargetDir', $target)
+        Assert-Equal 0 $code 'install'
+        Assert-True (Test-Path -LiteralPath (Join-Path $target 'SKILL.md')) 'falta SKILL.md'
+        Assert-True (Test-Path -LiteralPath (Join-Path $target 'MANIFEST.json')) 'falta MANIFEST.json'
+        Assert-True (Test-Path -LiteralPath (Join-Path $env:CLICKUP_NOC_HOME 'profile.json')) 'falta perfil'
+        Assert-True (-not (Test-Path -LiteralPath (Join-Path $target 'profile.json'))) 'la configuración no debe vivir en el motor'
+    }
+
+    Test-Case 'la instalación no sobrescribe configuración existente' {
+        $profilePath = Join-Path $env:CLICKUP_NOC_HOME 'profile.json'
+        $profile = Read-JsonFile $profilePath
+        $profile.empresa.nombre = 'Marcador'
+        $utf8 = New-Object System.Text.UTF8Encoding($false)
+        [System.IO.File]::WriteAllText($profilePath, ($profile | ConvertTo-Json -Depth 12), $utf8)
+
+        $code = Invoke-RepoScript 'scripts\install.ps1' @('-TargetDir', $target, '-Force')
+        Assert-Equal 0 $code 'install -Force'
+
+        $after = Read-JsonFile $profilePath
+        Assert-Equal 'Marcador' $after.empresa.nombre 'la configuración fue pisada'
+    }
+
+    $source2 = Join-Path $tempRoot 'dist2'
+
+    Test-Case 'preparar versión 9.9.9' {
+        Copy-Item -Path (Join-Path $repoRoot 'dist') -Destination $source2 -Recurse -Force
+        Add-Content -LiteralPath (Join-Path $source2 'rules\00-principles.md') -Value "`n<!-- 9.9.9 -->" -Encoding UTF8
+        Set-Content -LiteralPath (Join-Path $source2 'VERSION') -Value '9.9.9' -Encoding UTF8
+        $code = Invoke-RepoScript 'scripts\build-manifest.ps1' @('-DistPath', $source2, '-Version', '9.9.9')
+        Assert-Equal 0 $code 'build-manifest'
+    }
+
+    Test-Case 'un archivo editado a mano se respalda en _conflicts' {
+        Add-Content -LiteralPath (Join-Path $target 'rules\00-principles.md') -Value "`n<!-- editado -->" -Encoding UTF8
+    }
+
+    Test-Case 'la actualización reemplaza el motor y preserva la configuración' {
+        $code = Invoke-RepoScript 'scripts\update.ps1' @('-TargetDir', $target, '-SourceDir', $source2, '-SkipDoctor', '-Quiet')
+        Assert-Equal 0 $code 'update'
+
+        $profilePath = Join-Path $env:CLICKUP_NOC_HOME 'profile.json'
+        $after = Read-JsonFile $profilePath
+        Assert-Equal 'Marcador' $after.empresa.nombre 'la configuración fue modificada'
+
+        $version = [System.IO.File]::ReadAllText((Join-Path $target 'VERSION'), [System.Text.Encoding]::UTF8).Trim()
+        Assert-Equal '9.9.9' $version 'versión del motor'
+
+        $rule = [System.IO.File]::ReadAllText((Join-Path $target 'rules\00-principles.md'), [System.Text.Encoding]::UTF8)
+        Assert-True ($rule -match '9\.9\.9') 'el motor no se actualizó'
+        Assert-True ($rule -notmatch 'editado') 'el archivo editado no fue reemplazado'
+
+        $conflicts = @(Get-ChildItem -LiteralPath (Join-Path $env:CLICKUP_NOC_HOME '_conflicts') -File)
+        Assert-True ($conflicts.Count -ge 1) 'no se respaldó el archivo editado'
+    }
+
+    Write-Host ''
+    Write-Host 'Permisos'
+
+    Test-Case 'sin configuración completa no se puede escribir' {
+        $statePath = Join-Path $env:CLICKUP_NOC_HOME 'state.json'
+        $state = Read-JsonFile $statePath
+        $state.setup.completo = $false
+        $utf8 = New-Object System.Text.UTF8Encoding($false)
+        [System.IO.File]::WriteAllText($statePath, ($state | ConvertTo-Json -Depth 12), $utf8)
+
+        $threw = $false
+        try { Assert-ClickUpWriteAllowed -ListId 'LISTA' -Operation 'crear' } catch { $threw = $true }
+        Assert-True $threw 'debería bloquear'
+    }
+
+    Test-Case 'con configuración completa pero sin permiso no se puede escribir' {
+        $statePath = Join-Path $env:CLICKUP_NOC_HOME 'state.json'
+        $state = Read-JsonFile $statePath
+        $state.setup.completo = $true
+        $utf8 = New-Object System.Text.UTF8Encoding($false)
+        [System.IO.File]::WriteAllText($statePath, ($state | ConvertTo-Json -Depth 12), $utf8)
+
+        $threw = $false
+        try { Assert-ClickUpWriteAllowed -ListId 'LISTA' -Operation 'crear' } catch { $threw = $true }
+        Assert-True $threw 'debería bloquear'
+    }
+
+    Test-Case 'con permiso vigente se puede escribir' {
+        Add-ClickUpGrant -ListId 'LISTA' -Operations @('crear', 'actualizar') -Scope 'propia' -Motive 'test' -GrantedBy 'test'
+        Assert-ClickUpWriteAllowed -ListId 'LISTA' -Operation 'crear'
+        Assert-ClickUpWriteAllowed -ListId 'LISTA' -Operation 'actualizar'
+    }
+
+    Test-Case 'eliminar exige confirmación aunque haya permiso' {
+        Add-ClickUpGrant -ListId 'LISTA' -Operations @('eliminar') -Scope 'propia' -Motive 'test' -GrantedBy 'test'
+
+        $threw = $false
+        try { Assert-ClickUpWriteAllowed -ListId 'LISTA' -Operation 'eliminar' } catch { $threw = $true }
+        Assert-True $threw 'debería exigir confirmación'
+
+        Assert-ClickUpWriteAllowed -ListId 'LISTA' -Operation 'eliminar' -ConfirmDestructive
+    }
+
+    Test-Case 'revocar un permiso lo deshabilita' {
+        $doc = Read-JsonFile (Join-Path $env:CLICKUP_NOC_HOME 'grants.json')
+        $grant = @($doc.grants | Where-Object { $_.list_id -eq 'LISTA' })[0]
+        Revoke-ClickUpGrant -Id $grant.id
+
+        $threw = $false
+        try { Assert-ClickUpWriteAllowed -ListId 'LISTA' -Operation 'crear' } catch { $threw = $true }
+        Assert-True $threw 'el permiso revocado debería bloquear'
+    }
+
+    Write-Host ''
+    Write-Host 'Skills de proyecto'
+
+    $projectsBase = Join-Path $tempRoot 'projects'
+    $okRoot = Join-Path $projectsBase 'ok'
+    $noExtRoot = Join-Path $projectsBase 'noext'
+    $longRoot = Join-Path $projectsBase 'long'
+    $legacyRoot = Join-Path $projectsBase 'legacy'
+
+    foreach ($root in @($okRoot, $noExtRoot, $longRoot, $legacyRoot)) {
+        New-Item -ItemType Directory -Path (Join-Path $root '.agents\skills') -Force | Out-Null
+    }
+
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+
+    $okDir = Join-Path $okRoot '.agents\skills\clickup-noc-ok'
+    New-Item -ItemType Directory -Path $okDir -Force | Out-Null
+    $okLines = @(
+        '---',
+        'name: clickup-noc-ok',
+        'description: Reglas del proyecto ok.',
+        'extends: clickup-noc',
+        'project: ok',
+        'requires: ">=1.0.0"',
+        '---',
+        '',
+        '# Ok',
+        '',
+        '- Regla local.'
+    )
+    [System.IO.File]::WriteAllText((Join-Path $okDir 'SKILL.md'), ($okLines -join "`n"), $utf8)
+
+    $noExtDir = Join-Path $noExtRoot '.agents\skills\clickup-noc-noext'
+    New-Item -ItemType Directory -Path $noExtDir -Force | Out-Null
+    $noExtLines = @('---', 'name: clickup-noc-noext', 'description: Sin extends.', '---', '', '# Noext')
+    [System.IO.File]::WriteAllText((Join-Path $noExtDir 'SKILL.md'), ($noExtLines -join "`n"), $utf8)
+
+    $longDir = Join-Path $longRoot '.agents\skills\clickup-noc-long'
+    New-Item -ItemType Directory -Path $longDir -Force | Out-Null
+    $longLines = @('---', 'name: clickup-noc-long', 'description: Demasiado larga.', 'extends: clickup-noc', '---', '')
+    for ($i = 0; $i -lt 70; $i++) { $longLines += "- linea $i" }
+    [System.IO.File]::WriteAllText((Join-Path $longDir 'SKILL.md'), ($longLines -join "`n"), $utf8)
+
+    $legacyDir = Join-Path $legacyRoot '.agents\skills\clickup-task-lifecycle'
+    New-Item -ItemType Directory -Path $legacyDir -Force | Out-Null
+    $legacyLines = @('---', 'name: clickup-task-lifecycle', 'description: Skill ajeno.', '---', '', '# Legacy')
+    [System.IO.File]::WriteAllText((Join-Path $legacyDir 'SKILL.md'), ($legacyLines -join "`n"), $utf8)
+
+    $projectProfile = [ordered]@{
+        schema_version = 1
+        empresa        = [ordered]@{ team_id = 'DEMO_TEAM'; nombre = 'Demo' }
+        workspaces     = [ordered]@{ principal = 'DEMO_TEAM'; habilitados = @('DEMO_TEAM') }
+        canales        = [ordered]@{ mcp = $true; api = $false }
+        areas          = @([ordered]@{ id = 'demo'; nombre = 'Demo'; alcance = 'propia'; list_ids = @('DEMO_LIST') })
+        proyectos      = @(
+            [ordered]@{ slug = 'ok'; root = $okRoot; area = 'demo'; skill = 'clickup-noc-ok' },
+            [ordered]@{ slug = 'noext'; root = $noExtRoot; area = 'demo' },
+            [ordered]@{ slug = 'long'; root = $longRoot; area = 'demo' },
+            [ordered]@{ slug = 'legacy'; root = $legacyRoot; area = 'demo' }
+        )
+        propuestas     = [ordered]@{ list_id = 'DEMO_LIST' }
+    }
+    [System.IO.File]::WriteAllText((Join-Path $env:CLICKUP_NOC_HOME 'profile.json'), ($projectProfile | ConvertTo-Json -Depth 12), $utf8)
+
+    Test-Case 'doctor valida las skills de proyecto' {
+        $output = & $exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repoRoot 'dist\scripts\doctor.ps1') -Offline -Json
+        $result = (($output -join "`n") | ConvertFrom-Json)
+        $checks = @($result.checks)
+
+        $ok = @($checks | Where-Object { $_.Check -eq 'Proyecto ok' })[0]
+        Assert-Equal 'OK' $ok.Status "proyecto ok: $($ok.Detail)"
+
+        $noExt = @($checks | Where-Object { $_.Check -eq 'Proyecto noext' })[0]
+        Assert-Equal 'FAIL' $noExt.Status 'un skill sin extends debe fallar'
+
+        $long = @($checks | Where-Object { $_.Check -eq 'Proyecto long' })[0]
+        Assert-Equal 'FAIL' $long.Status 'un skill de más de 60 líneas debe fallar'
+
+        $legacy = @($checks | Where-Object { $_.Check -eq 'Proyecto legacy' })[0]
+        Assert-Equal 'WARN' $legacy.Status 'un skill ajeno debe advertir'
+        Assert-True ($legacy.Detail -match 'sin extends') 'el aviso debe explicar el motivo'
+
+        Assert-True ($result.ok -eq $false) 'el resultado global debe reflejar los fallos'
+    }
+
+    Test-Case 'install-project escribe un esqueleto con extends' {
+        $fresh = Join-Path $projectsBase 'fresh'
+        New-Item -ItemType Directory -Path $fresh -Force | Out-Null
+        $code = Invoke-RepoScript 'scripts\install-project.ps1' @('-ProjectRoot', $fresh, '-Slug', 'fresh', '-ProjectName', 'Fresh')
+        Assert-Equal 0 $code 'install-project'
+        $file = Join-Path $fresh '.agents\skills\clickup-noc-fresh\SKILL.md'
+        Assert-True (Test-Path -LiteralPath $file) 'no se creó el archivo'
+        $content = [System.IO.File]::ReadAllText($file, [System.Text.Encoding]::UTF8)
+        Assert-True ($content -match 'extends: clickup-noc') 'falta extends'
+        Assert-True ($content -match 'name: clickup-noc-fresh') 'falta el nombre'
+    }
+
+    Write-Host ''
+    Write-Host 'Tiempo'
+
+    Test-Case 'una entrada se abre y se cierra' {
+        $entry = Start-ClickUpTimeEntry -TaskId 'TASK1' -ListId 'LISTA-TIME' -Phase 'desarrollo' -Description 'prueba' -SessionId 'time-a'
+        Assert-Equal 'running' $entry.state 'estado inicial'
+        Start-Sleep -Milliseconds 20
+        $stopped = Stop-ClickUpTimeEntry -SessionId 'time-a'
+        Assert-Equal 'stopped' $stopped.state 'estado final'
+        $ms = Get-ClickUpTimeDurationMs -Entry $stopped
+        Assert-True ($ms -gt 0) "duración inválida: $ms"
+    }
+
+    Test-Case 'no se permiten dos entradas activas en la misma sesión' {
+        Start-ClickUpTimeEntry -TaskId 'TASK1' -Phase 'desarrollo' -SessionId 'time-b' | Out-Null
+        $threw = $false
+        try {
+            Start-ClickUpTimeEntry -TaskId 'TASK2' -Phase 'pruebas' -SessionId 'time-b' | Out-Null
+        }
+        catch { $threw = $true }
+        Assert-True $threw 'debería bloquear la segunda entrada'
+    }
+
+    Test-Case 'dos sesiones registran en paralelo sin pisarse' {
+        $a = Start-ClickUpTimeEntry -TaskId 'TASK-A' -Phase 'desarrollo' -SessionId 'time-c'
+        $b = Start-ClickUpTimeEntry -TaskId 'TASK-B' -Phase 'desarrollo' -SessionId 'time-d'
+        Assert-True ($a.id -ne $b.id) 'las entradas deben ser distintas'
+        Stop-ClickUpTimeEntry -SessionId 'time-c' | Out-Null
+        Stop-ClickUpTimeEntry -SessionId 'time-d' | Out-Null
+    }
+
+    Test-Case 'enviar una entrada sin tarea se rechaza' {
+        $entry = Start-ClickUpTimeEntry -Phase 'planificacion' -WorkId 'trabajo-sin-tarea' -SessionId 'time-e'
+        Start-Sleep -Milliseconds 10
+        Stop-ClickUpTimeEntry -SessionId 'time-e' | Out-Null
+        $threw = $false
+        try { Send-ClickUpTimeEntry -Id $entry.id -SessionId 'time-e' -DryRun | Out-Null } catch { $threw = $true }
+        Assert-True $threw 'debería rechazar una entrada sin tarea'
+    }
+
+    Test-Case 'enviar exige permiso de time_tracking' {
+        $entry = Start-ClickUpTimeEntry -TaskId 'TASK1' -ListId 'LISTA-TIME' -Phase 'desarrollo' -SessionId 'time-f'
+        Start-Sleep -Milliseconds 10
+        Stop-ClickUpTimeEntry -SessionId 'time-f' | Out-Null
+
+        $threw = $false
+        try { Send-ClickUpTimeEntry -Id $entry.id -SessionId 'time-f' -DryRun | Out-Null } catch { $threw = $true }
+        Assert-True $threw 'debería exigir permiso'
+
+        Add-ClickUpGrant -ListId 'LISTA-TIME' -Operations @('time_tracking') -Scope 'propia' -Motive 'test' -GrantedBy 'test'
+        $result = Send-ClickUpTimeEntry -Id $entry.id -SessionId 'time-f' -DryRun
+        Assert-Equal 'TASK1' $result.payload.tid 'tid'
+        Assert-True ($result.payload.duration -gt 0) 'duración inválida'
+        Assert-True ($result.payload.description -match '^\[desarrollo\]') 'la descripción debe indicar la fase'
+    }
+
+    Test-Case 'reenviar una entrada ya enviada no duplica' {
+        $entry = Start-ClickUpTimeEntry -TaskId 'TASK1' -ListId 'LISTA-TIME' -Phase 'pruebas' -SessionId 'time-g'
+        Start-Sleep -Milliseconds 10
+        Stop-ClickUpTimeEntry -SessionId 'time-g' | Out-Null
+
+        $store = Read-ClickUpTimeStore -SessionId 'time-g'
+        $target = @($store.entries | Where-Object { $_.id -eq $entry.id })[0]
+        $target.state = 'pushed'
+        $target.clickup_entry_id = 'EXISTING'
+        Save-ClickUpTimeStore -Store $store -SessionId 'time-g'
+
+        $result = Send-ClickUpTimeEntry -Id $entry.id -SessionId 'time-g' -DryRun
+        Assert-True ($result.already -eq $true) 'debería devolver la existente'
+        Assert-Equal 'EXISTING' $result.clickup_entry_id 'identificador existente'
+    }
+
+    Test-Case 'las pendientes listan solo las cerradas sin enviar' {
+        $pending = @(Get-ClickUpPendingTimeEntries)
+        Assert-True ($pending.Count -ge 3) "pendientes: $($pending.Count)"
+        foreach ($p in $pending) {
+            Assert-True ($p.duration_ms -gt 0) 'duración inválida en pendiente'
+        }
+    }
+
+    Test-Case 'el cronómetro activo local se reporta' {
+        $entry = Start-ClickUpTimeEntry -TaskId 'TASK1' -Phase 'desarrollo' -SessionId 'time-h'
+        $running = Get-ClickUpRunningEntry -SessionId 'time-h'
+        Assert-True ($null -ne $running) 'debería haber una entrada activa'
+        Assert-Equal $entry.id $running.id 'entrada distinta'
+        Stop-ClickUpTimeEntry -SessionId 'time-h' | Out-Null
+    }
+}
+finally {
+    if (Test-Path -LiteralPath $tempRoot) {
+        Remove-Item -LiteralPath $tempRoot -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
+Write-Host ''
+if ($script:failed -eq 0) {
+    Write-Host ("Tests: {0} en verde." -f $script:passed) -ForegroundColor Green
+    exit 0
+}
+
+Write-Host ("Tests: {0} en verde, {1} con fallos." -f $script:passed, $script:failed) -ForegroundColor Red
+$script:failures | ForEach-Object { Write-Host " - $_" -ForegroundColor Red }
+exit 1
