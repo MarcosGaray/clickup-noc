@@ -55,8 +55,10 @@ Orden, de mayor a menor:
 
 La skill del proyecto se declara en `<raíz>/.agents/skills/clickup-noc-<slug>/SKILL.md` con `extends: clickup-noc`. Se carga **después** de esta y gana en reglas de dominio.
 
-Esta skill retiene el piso de plataforma: transporte, credenciales, codificación y `GRD-04`. Una skill de proyecto **no puede** desactivar `GRD-04`.
+Si el proyecto tiene **varios** skills de ClickUp, se aplica la extensión (`clickup-noc-*`) por defecto. No se pregunta. El skill anterior queda en el repositorio, intacto: no se depreca, no se edita, no se borra.
 
-Si existe una skill de ClickUp en el proyecto sin `extends`, no se mezcla: se pregunta cuál usar.
+Si el proyecto solo tiene un skill de ClickUp **sin** `extends`, se aplica esta skill y se informa que falta la extensión.
+
+Esta skill retiene el piso de plataforma: transporte, credenciales, codificación y `GRD-04`. Una skill de proyecto **no puede** desactivar `GRD-04`.
 
 Cuando se aplique una regla del proyecto, se dice: "aplicando la skill del proyecto <slug>". La precedencia no es silenciosa.

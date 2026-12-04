@@ -4,8 +4,11 @@
     Diagnóstico de clickup-noc.
 
 .DESCRIPTION
-    Valida configuración, motor, permisos y jerarquía. Si hay cualquier fallo,
-    la skill debe quedar en modo lectura.
+    Valida configuración, motor, permisos, proyectos, documentación y zonas
+    restringidas. Funciona con token (API) o sin token (evidencia MCP).
+
+    Sin token no falla: acepta la evidencia que el agente registró al verificar
+    por MCP. Sin token y sin evidencia, advierte, no bloquea.
 
 .PARAMETER Offline
     Valida solo estructura, sin llamadas de red.
@@ -41,6 +44,54 @@ function Read-EngineJson {
     if (-not (Test-Path -LiteralPath $path)) { return $null }
     $raw = [System.IO.File]::ReadAllText($path, [System.Text.Encoding]::UTF8)
     return ($raw | ConvertFrom-Json)
+}
+
+function Get-SkillFrontmatter {
+    param([string[]]$Lines)
+    $map = @{}
+    if ($Lines.Length -lt 3) { return $map }
+    if ($Lines[0].Trim() -ne '---') { return $map }
+    for ($i = 1; $i -lt $Lines.Length; $i++) {
+        $line = $Lines[$i].Trim()
+        if ($line -eq '---') { break }
+        if ($line -match '^([A-Za-z0-9_-]+):\s*(.*)$') {
+            $map[$Matches[1]] = $Matches[2].Trim().Trim('"').Trim("'")
+        }
+    }
+    return $map
+}
+
+function Get-ClickUpEvidence {
+    $path = Join-Path (Get-ClickUpConfigRoot) 'evidence\mcp.json'
+    if (-not (Test-Path -LiteralPath $path)) { return $null }
+    return (Read-ClickUpJson -Path $path)
+}
+
+function Get-EvidenceAgeDays {
+    param($Evidence)
+    $generated = [string](Get-Prop $Evidence 'generated' '')
+    if (-not $generated) { return 9999 }
+    try {
+        $when = [DateTimeOffset]::Parse($generated, [System.Globalization.CultureInfo]::InvariantCulture)
+        return [int][Math]::Floor(([DateTimeOffset]::Now - $when).TotalDays)
+    }
+    catch { return 9999 }
+}
+
+function Find-EvidenceList {
+    param($Evidence, [string]$Id)
+    foreach ($item in @(Get-Prop $Evidence 'lists' @())) {
+        if ([string](Get-Prop $item 'id' '') -eq $Id) { return $item }
+    }
+    return $null
+}
+
+function Find-EvidenceDoc {
+    param($Evidence, [string]$Id)
+    foreach ($item in @(Get-Prop $Evidence 'docs' @())) {
+        if ([string](Get-Prop $item 'id' '') -eq $Id) { return $item }
+    }
+    return $null
 }
 
 # --- Configuración ---
@@ -129,30 +180,48 @@ else {
 # --- Permisos ---
 
 $grantsDoc = Get-ClickUpGrantsDocument
-$grantCount = @(Get-Prop $grantsDoc 'grants' @() | Where-Object { (Get-Prop $_ 'estado' '') -eq 'vigente' }).Count
-if ($grantCount -eq 0) {
+$activeGrants = @(Get-Prop $grantsDoc 'grants' @() | Where-Object { (Get-Prop $_ 'estado' '') -eq 'vigente' })
+if ($activeGrants.Count -eq 0) {
     Add-Check 'Permisos' 'WARN' 'Sin permisos vigentes: la skill solo puede leer.'
 }
 else {
-    Add-Check 'Permisos' 'OK' "$grantCount permisos vigentes"
+    Add-Check 'Permisos' 'OK' "$($activeGrants.Count) permisos vigentes"
+}
+
+# --- Zonas restringidas ---
+
+$sensitive = @()
+$sensitiveIds = @{}
+if ($null -ne $profile) {
+    $sensitive = @(Get-Prop $profile 'sensitive' @())
+}
+
+if ($sensitive.Count -eq 0) {
+    Add-Check 'Zonas restringidas' 'OK' 'Ninguna declarada'
+}
+else {
+    foreach ($zone in $sensitive) {
+        $zoneId = [string](Get-Prop $zone 'id' '')
+        if ($zoneId) { $sensitiveIds[$zoneId] = $true }
+    }
+
+    $contradictions = @()
+    foreach ($grant in $activeGrants) {
+        $target = [string](Get-Prop $grant 'list_id' '')
+        if ($target -and $sensitiveIds.ContainsKey($target)) {
+            $contradictions += "permiso vigente sobre $target"
+        }
+    }
+
+    if ($contradictions.Count -gt 0) {
+        Add-Check 'Zonas restringidas' 'FAIL' ("Contradicción: " + ($contradictions -join ', '))
+    }
+    else {
+        Add-Check 'Zonas restringidas' 'OK' ("{0} declaradas, sin permisos" -f $sensitive.Count)
+    }
 }
 
 # --- Skills de proyecto ---
-
-function Get-SkillFrontmatter {
-    param([string[]]$Lines)
-    $map = @{}
-    if ($Lines.Length -lt 3) { return $map }
-    if ($Lines[0].Trim() -ne '---') { return $map }
-    for ($i = 1; $i -lt $Lines.Length; $i++) {
-        $line = $Lines[$i].Trim()
-        if ($line -eq '---') { break }
-        if ($line -match '^([A-Za-z0-9_-]+):\s*(.*)$') {
-            $map[$Matches[1]] = $Matches[2].Trim().Trim('"').Trim("'")
-        }
-    }
-    return $map
-}
 
 if ($null -ne $profile) {
     foreach ($proyecto in @(Get-Prop $profile 'proyectos' @())) {
@@ -166,15 +235,19 @@ if ($null -ne $profile) {
         }
 
         $skillsDir = Join-Path $root '.agents\skills'
-        if (-not (Test-Path -LiteralPath $skillsDir)) {
-            Add-Check "Proyecto $slug" 'OK' 'Sin skill propia: aplica la global'
-            continue
+        $own = @()
+        $foreign = @()
+        if (Test-Path -LiteralPath $skillsDir) {
+            $own = @(Get-ChildItem -LiteralPath $skillsDir -Directory -ErrorAction SilentlyContinue |
+                    Where-Object { $_.Name -like 'clickup-noc-*' })
+            $foreign = @(Get-ChildItem -LiteralPath $skillsDir -Directory -ErrorAction SilentlyContinue |
+                    Where-Object { $_.Name -like 'clickup*' -and $_.Name -notlike 'clickup-noc*' })
         }
 
-        $own = @(Get-ChildItem -LiteralPath $skillsDir -Directory -ErrorAction SilentlyContinue |
-                Where-Object { $_.Name -like 'clickup-noc-*' })
-        $foreign = @(Get-ChildItem -LiteralPath $skillsDir -Directory -ErrorAction SilentlyContinue |
-                Where-Object { $_.Name -like 'clickup*' -and $_.Name -notlike 'clickup-noc*' })
+        if ($own.Count -eq 0) {
+            Add-Check "Proyecto $slug" 'FAIL' 'Falta la skill de extensión obligatoria (.agents/skills/clickup-noc-<slug>).'
+            continue
+        }
 
         foreach ($dir in $own) {
             $skillFile = Join-Path $dir.FullName 'SKILL.md'
@@ -215,16 +288,33 @@ if ($null -ne $profile) {
                 }
             }
 
-            Add-Check "Proyecto $slug" 'OK' ("Skill propia: {0} ({1} líneas)" -f $dir.Name, $lines.Length)
+            if ($foreign.Count -gt 0) {
+                Add-Check "Proyecto $slug" 'OK' ("Extensión {0} ({1} líneas). Se aplica la extensión; el skill previo queda intacto." -f $dir.Name, $lines.Length)
+            }
+            else {
+                Add-Check "Proyecto $slug" 'OK' ("Extensión {0} ({1} líneas)" -f $dir.Name, $lines.Length)
+            }
         }
+    }
+}
 
-        if ($own.Count -eq 0 -and $foreign.Count -eq 0) {
-            Add-Check "Proyecto $slug" 'OK' 'Sin skill propia: aplica la global'
-        }
+# --- Documentación ---
 
-        foreach ($dir in $foreign) {
-            Add-Check "Proyecto $slug" 'WARN' ("Skill de ClickUp sin extends, no se mezcla: {0}" -f $dir.Name)
-        }
+$docs = @()
+if ($null -ne $profile) { $docs = @(Get-Prop $profile 'docs' @()) }
+if ($docs.Count -eq 0) {
+    Add-Check 'Documentación' 'SKIP' 'Sin documentos declarados'
+}
+else {
+    Add-Check 'Documentación' 'OK' ("{0} documentos declarados" -f $docs.Count)
+}
+
+foreach ($zone in $sensitive) {
+    $docId = [string](Get-Prop $zone 'doc_id' '')
+    if (-not $docId) { continue }
+    $known = @($docs | ForEach-Object { [string](Get-Prop $_ 'id' '') })
+    if ($known -notcontains $docId) {
+        Add-Check 'Zonas restringidas' 'WARN' "La zona $(Get-Prop $zone 'id' '') referencia el documento $docId, que no está declarado."
     }
 }
 
@@ -256,44 +346,38 @@ if ($Offline) {
 else {
     $tokenPath = Get-ClickUpTokenPath
     $hasToken = ((Test-Path -LiteralPath $tokenPath) -or [bool]$env:CLICKUP_NOC_TOKEN)
+
     if ($hasToken) {
-        Add-Check 'Token' 'OK' 'Presente'
+        Add-Check 'Token' 'OK' 'Presente: validación por API'
     }
     else {
-        Add-Check 'Token' 'WARN' "No hay token en $tokenPath. Solo MCP."
+        Add-Check 'Token' 'SKIP' 'Sin token: validación por evidencia MCP'
     }
 
-    try {
-        $user = Test-ClickUpConnection
-        $tz = [string](Get-Prop $user 'timezone' '')
-        if ($tz) {
-            Add-Check 'Identidad' 'OK' ("{0} <{1}> {2}" -f (Get-Prop $user 'username' ''), (Get-Prop $user 'email' ''), $tz)
-        }
-        else {
-            Add-Check 'Identidad' 'FAIL' 'El usuario no tiene zona horaria definida.'
-        }
-    }
-    catch {
-        Add-Check 'Identidad' 'FAIL' $_.Exception.Message
-    }
+    $teamId = ''
+    if ($null -ne $profile) { $teamId = [string](Get-Prop (Get-Prop $profile 'empresa') 'team_id' '') }
 
     if ($hasToken) {
+        try {
+            $user = Test-ClickUpConnection
+            $tz = [string](Get-Prop $user 'timezone' '')
+            if ($tz) {
+                Add-Check 'Identidad' 'OK' ("{0} <{1}> {2}" -f (Get-Prop $user 'username' ''), (Get-Prop $user 'email' ''), $tz)
+            }
+            else {
+                Add-Check 'Identidad' 'FAIL' 'El usuario no tiene zona horaria definida.'
+            }
+        }
+        catch {
+            Add-Check 'Identidad' 'FAIL' $_.Exception.Message
+        }
+
         $nativeTimer = Get-ClickUpNativeTimer
         if ($null -ne $nativeTimer) {
             Add-Check 'Cronómetro nativo' 'WARN' 'Activo. El agente no lo inicia ni lo detiene.'
         }
         else {
             Add-Check 'Cronómetro nativo' 'OK' 'Sin cronómetro activo'
-        }
-    }
-
-    if ($null -ne $profile) {
-        $teamId = [string](Get-Prop (Get-Prop $profile 'empresa') 'team_id' '')
-        $principal = [string](Get-Prop (Get-Prop $profile 'workspaces') 'principal' '')
-        $habilitados = @(Get-Prop (Get-Prop $profile 'workspaces') 'habilitados' @())
-
-        if ($teamId -and ($principal -notin @($teamId)) -and ($habilitados -notcontains $teamId)) {
-            Add-Check 'Workspace' 'FAIL' "El workspace $teamId no está habilitado en el perfil."
         }
 
         if ($teamId) {
@@ -313,8 +397,7 @@ else {
         }
 
         foreach ($area in @(Get-Prop $profile 'areas' @())) {
-            $areaId = [string](Get-Prop $area 'id' '')
-            $areaName = [string](Get-Prop $area 'nombre' $areaId)
+            $areaName = [string](Get-Prop $area 'nombre' (Get-Prop $area 'id' ''))
             foreach ($listId in @(Get-Prop $area 'list_ids' @())) {
                 $listId = [string]$listId
                 try {
@@ -379,6 +462,105 @@ else {
                 }
                 catch {
                     Add-Check "Área $areaName" 'FAIL' "No se pudo leer la lista $($listId): $($_.Exception.Message)"
+                }
+            }
+        }
+
+        foreach ($doc in $docs) {
+            $docId = [string](Get-Prop $doc 'id' '')
+            $docName = [string](Get-Prop $doc 'nombre' $docId)
+            if (-not $teamId -or -not $docId) { continue }
+            try {
+                $remote = Invoke-ClickUpApi -Method GET -Path "workspace/$teamId/docs/$docId"
+                Add-Check "Documento $docName" 'OK' "Doc $docId accesible"
+            }
+            catch {
+                Add-Check "Documento $docName" 'FAIL' "No se pudo leer el doc $($docId): $($_.Exception.Message)"
+            }
+        }
+    }
+    else {
+        $evidence = Get-ClickUpEvidence
+        if ($null -eq $evidence) {
+            Add-Check 'Evidencia MCP' 'WARN' 'Sin token y sin evidencia. El cierre de la entrevista exige evidencia.'
+        }
+        else {
+            $age = Get-EvidenceAgeDays -Evidence $evidence
+            if ($age -gt 30) {
+                Add-Check 'Evidencia MCP' 'WARN' "Tiene $age días. Conviene volver a verificar con MCP."
+            }
+            else {
+                Add-Check 'Evidencia MCP' 'OK' "Registrada hace $age días"
+            }
+
+            $evUser = Get-Prop $evidence 'user'
+            $evTz = [string](Get-Prop $evUser 'timezone' '')
+            if ($evTz) {
+                Add-Check 'Identidad' 'OK' ("{0} <{1}> {2} (MCP)" -f (Get-Prop $evUser 'username' ''), (Get-Prop $evUser 'email' ''), $evTz)
+            }
+            else {
+                Add-Check 'Identidad' 'WARN' 'La evidencia no incluye zona horaria.'
+            }
+
+            $evWorkspace = [string](Get-Prop (Get-Prop $evidence 'workspace') 'id' '')
+            if ($teamId -and $evWorkspace -and $teamId -ne $evWorkspace) {
+                Add-Check 'Workspace' 'FAIL' "La evidencia es del workspace $evWorkspace, no de $teamId."
+            }
+            elseif ($teamId) {
+                Add-Check 'Workspace' 'OK' "team $teamId verificado por MCP"
+            }
+
+            foreach ($area in @(Get-Prop $profile 'areas' @())) {
+                $areaName = [string](Get-Prop $area 'nombre' (Get-Prop $area 'id' ''))
+                foreach ($listId in @(Get-Prop $area 'list_ids' @())) {
+                    $listId = [string]$listId
+                    $evList = Find-EvidenceList -Evidence $evidence -Id $listId
+                    if ($null -eq $evList) {
+                        Add-Check "Área $areaName" 'FAIL' "La lista $listId no está en la evidencia MCP."
+                        continue
+                    }
+
+                    $evStatuses = @(Get-Prop $evList 'statuses' @())
+                    $badStatus = @()
+                    $estados = Get-Prop $area 'estados'
+                    if ($null -ne $estados) {
+                        foreach ($p in $estados.PSObject.Properties) {
+                            $wanted = [string]$p.Value
+                            if ($wanted -and ($evStatuses -notcontains $wanted)) { $badStatus += $wanted }
+                        }
+                    }
+                    if ($badStatus.Count -gt 0) {
+                        Add-Check "Área $areaName" 'FAIL' ("Estados no verificados para {0}: {1}" -f $listId, ($badStatus -join ', '))
+                        continue
+                    }
+
+                    $evFields = @(Get-Prop $evList 'fields' @())
+                    $badFields = @()
+                    $campos = Get-Prop $area 'campos'
+                    if ($null -ne $campos) {
+                        foreach ($p in $campos.PSObject.Properties) {
+                            $wanted = [string]$p.Value
+                            if ($wanted -and ($evFields -notcontains $wanted)) { $badFields += "$($p.Name)=$wanted" }
+                        }
+                    }
+                    if ($badFields.Count -gt 0) {
+                        Add-Check "Área $areaName" 'FAIL' ("Campos no verificados para {0}: {1}" -f $listId, ($badFields -join ', '))
+                        continue
+                    }
+
+                    Add-Check "Área $areaName" 'OK' ("lista {0} verificada por MCP · {1} estados · {2} campos" -f $listId, $evStatuses.Count, $evFields.Count)
+                }
+            }
+
+            foreach ($doc in $docs) {
+                $docId = [string](Get-Prop $doc 'id' '')
+                $docName = [string](Get-Prop $doc 'nombre' $docId)
+                if (-not $docId) { continue }
+                if ($null -ne (Find-EvidenceDoc -Evidence $evidence -Id $docId)) {
+                    Add-Check "Documento $docName" 'OK' "Doc $docId verificado por MCP"
+                }
+                else {
+                    Add-Check "Documento $docName" 'FAIL' "El doc $docId no está en la evidencia MCP."
                 }
             }
         }

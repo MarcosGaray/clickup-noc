@@ -19,6 +19,8 @@ Está prohibido leer tareas, escribir, otorgar permisos o auditar antes de compl
 
 La del proyecto gana en reglas de dominio: qué se hace, dónde, con qué estados y con qué nombres.
 
+Todo proyecto que registre tareas en ClickUp **debe** tener su skill de extensión. No es opcional.
+
 Esta skill retiene el piso de plataforma: transporte, credenciales, codificación, y la prohibición de eliminar o archivar sin confirmación (`GRD-04`). Una skill de proyecto no puede desactivarlo.
 
 Si existe un skill de ClickUp en el proyecto **sin** `extends`, no se mezcla: preguntar cuál usar.
@@ -35,6 +37,7 @@ Cuando aplique una regla del proyecto, decilo: "aplicando la skill del proyecto 
 | Cerrar una tarea | `workflows/close-task.md` |
 | Auditar el espacio | `workflows/audit.md` |
 | Registrar tiempo | `workflows/track-time.md` |
+| Verificar por MCP y dejar evidencia | `workflows/verify-mcp.md` |
 | Proponer un cambio a esta skill | `workflows/propose-change.md` |
 | Actualizar el motor | `workflows/update-engine.md` |
 | Entender una regla | `rules/<archivo>.md` |
@@ -52,6 +55,8 @@ No leas todo. Leé el archivo del caso y las reglas que ese archivo cite.
 6. **Nunca eliminar ni archivar** sin confirmación explícita en el momento, incluso con permiso. `rules/00-principles.md`.
 7. **Si el diagnóstico falla, no se escribe.** `doctor.ps1` con error deja la skill en modo lectura. `rules/06-audit.md`.
 8. **Cuerpo por sección.** Se reemplaza solo la sección que cambia. El reemplazo total requiere pedido explícito. `rules/05-evidence.md`.
+9. **Zonas restringidas.** Lo declarado como sensible no se lee, no se cita, no se copia y no se modifica. Credenciales: sin excepción. `rules/09-sensitive.md`.
+10. **Documentación en Docs.** Nunca se elimina ni se archiva un documento o página. `rules/10-docs.md`.
 
 ## Matriz de canales
 
@@ -68,7 +73,7 @@ No leas todo. Leé el archivo del caso y las reglas que ese archivo cite.
 | Verificación masiva | API |
 | Resto de la sesión tras agotar el MCP | API |
 
-El canal API requiere token registrado. Si no hay token, todo se hace por MCP. `rules/03-call-economy.md`.
+El canal API requiere token registrado. Si no hay token, todo se hace por MCP y el diagnóstico valida la evidencia registrada. `rules/03-call-economy.md`.
 
 ## Rutas
 

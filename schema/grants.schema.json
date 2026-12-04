@@ -23,7 +23,7 @@
             "uniqueItems": true,
             "items": {
               "type": "string",
-              "enum": ["crear", "actualizar", "cerrar", "comentar", "time_tracking", "archivar", "eliminar"]
+              "enum": ["crear", "actualizar", "cerrar", "comentar", "time_tracking", "documentar", "archivar", "eliminar"]
             }
           },
           "otorgado_por": { "type": "string", "minLength": 1 },

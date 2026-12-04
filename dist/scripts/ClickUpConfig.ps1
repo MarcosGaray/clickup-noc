@@ -211,6 +211,41 @@ function Test-ClickUpProfileShape {
         }
         $lists = @(Get-Prop $area 'list_ids' @())
         if ($lists.Count -eq 0) { [void]$errors.Add("Área '$id': falta al menos una lista.") }
+        $uso = Get-Prop $area 'uso'
+        if ($null -ne $uso -and ($uso -notin @('trabajo', 'solicitudes'))) {
+            [void]$errors.Add("Área '$id': uso debe ser trabajo o solicitudes.")
+        }
+    }
+
+    foreach ($doc in @(Get-Prop $Profile 'docs' @())) {
+        $docId = Get-Prop $doc 'id' ''
+        if (-not $docId) { [void]$errors.Add('Un documento no tiene id.') }
+        if (-not (Get-Prop $doc 'nombre' '')) { [void]$errors.Add("Documento '$docId': falta nombre.") }
+    }
+
+    $sensitiveIds = @{}
+    foreach ($zone in @(Get-Prop $Profile 'sensitive' @())) {
+        $zoneId = Get-Prop $zone 'id' ''
+        if (-not $zoneId) { [void]$errors.Add('Una zona restringida no tiene id.'); continue }
+        if ($sensitiveIds.ContainsKey($zoneId)) { [void]$errors.Add("Zona restringida '$zoneId' duplicada.") }
+        $sensitiveIds[$zoneId] = $true
+        $tipo = Get-Prop $zone 'tipo' ''
+        if ($tipo -notin @('page', 'doc', 'list', 'task', 'comment')) {
+            [void]$errors.Add("Zona restringida '$zoneId': tipo inválido.")
+        }
+        $clase = Get-Prop $zone 'clase' ''
+        if ($clase -notin @('credenciales', 'personal', 'contractual', 'otro')) {
+            [void]$errors.Add("Zona restringida '$zoneId': clase inválida.")
+        }
+    }
+
+    foreach ($area in $areas) {
+        $areaId = Get-Prop $area 'id' ''
+        foreach ($listId in @(Get-Prop $area 'list_ids' @())) {
+            if ($sensitiveIds.ContainsKey([string]$listId)) {
+                [void]$errors.Add("Área '$areaId': la lista $listId está declarada como zona restringida.")
+            }
+        }
     }
 
     foreach ($proyecto in @(Get-Prop $Profile 'proyectos' @())) {
@@ -260,6 +295,19 @@ function Resolve-ClickUpProject {
     return $best
 }
 
+function Get-ClickUpSensitiveZones {
+    $profile = Get-ClickUpProfile
+    return @(Get-Prop $profile 'sensitive' @())
+}
+
+function Test-ClickUpSensitiveTarget {
+    param([Parameter(Mandatory = $true)][string]$Id)
+    foreach ($zone in (Get-ClickUpSensitiveZones)) {
+        if ([string](Get-Prop $zone 'id' '') -eq $Id) { return $true }
+    }
+    return $false
+}
+
 function Assert-ClickUpWriteAllowed {
     <#
     .SYNOPSIS
@@ -268,13 +316,17 @@ function Assert-ClickUpWriteAllowed {
     param(
         [Parameter(Mandatory = $true)][string]$ListId,
         [Parameter(Mandatory = $true)]
-        [ValidateSet('crear', 'actualizar', 'cerrar', 'comentar', 'time_tracking', 'archivar', 'eliminar')]
+        [ValidateSet('crear', 'actualizar', 'cerrar', 'comentar', 'time_tracking', 'documentar', 'archivar', 'eliminar')]
         [string]$Operation,
         [switch]$ConfirmDestructive
     )
 
     if (-not (Test-ClickUpSetupComplete)) {
         throw 'La configuración no está completa. Solo se permite la entrevista de configuración.'
+    }
+
+    if (Test-ClickUpSensitiveTarget -Id $ListId) {
+        throw "El destino $ListId está declarado como zona restringida. No se escribe ni se modifica."
     }
 
     if ($Operation -in @('archivar', 'eliminar') -and -not $ConfirmDestructive) {
@@ -324,6 +376,10 @@ function Add-ClickUpGrant {
     $doc = Get-ClickUpGrantsDocument
     $grants = New-Object System.Collections.ArrayList
     foreach ($g in @(Get-Prop $doc 'grants' @())) { [void]$grants.Add($g) }
+
+    if (Test-ClickUpSensitiveTarget -Id $ListId) {
+        throw "No se puede otorgar un permiso sobre ${ListId}: está declarado como zona restringida."
+    }
 
     $existing = $null
     foreach ($g in $grants) {

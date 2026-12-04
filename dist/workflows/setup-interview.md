@@ -9,6 +9,7 @@ Se ejecuta la primera vez y cada vez que `state.completo` sea `false`. Es la **�
 3. **No se escribe nada en ClickUp** durante la entrevista, salvo la lectura de prueba del paso 2.
 4. **No se piden credenciales en el chat.** Se pide la ruta del archivo.
 5. **Si un paso falla, no se saltea.** Se explica el motivo y se detiene.
+6. **Nunca se propone modificar el motor** para destrabar un paso. Se informa y se pide soporte.
 
 ## Paso 0 · Entorno
 
@@ -44,6 +45,28 @@ Después:
 
 Al confirmar: `setup.paso = "mcp_ok"`, y guardar usuario, workspace y zona en el perfil.
 
+## Paso 1.5 · Canal API (opcional)
+
+Preguntar, sin presionar:
+
+> El MCP alcanza para operar. La API suma: fechas con hora, barridos de más de 20 tareas, verificación masiva, registro de tiempo y respaldo cuando el MCP agota su límite diario. El costo: el token tiene todos tus permisos y hay que guardarlo en un archivo fuera del repositorio. ¿Querés configurarlo?
+
+Si acepta:
+
+1. Pedir la ruta del archivo donde guardó su token personal. **Nunca el token en el chat.**
+2. Leer el archivo y validar con `GET user`.
+3. Guardar el token en `%USERPROFILE%\.config\clickup-noc\token`.
+4. Verificar que devuelve el mismo usuario que el MCP. Si no coincide, detenerse.
+5. `canales.api = true`.
+
+Si rechaza:
+
+1. `canales.api = false`.
+2. Registrar en el perfil que el canal es solo MCP.
+3. Continuar.
+
+El token se puede configurar después; no bloquea la entrevista.
+
 ## Paso 2 · Lectura de prueba
 
 Objetivo: probar identidad, workspace y permisos en una sola operación, sin dejar rastro.
@@ -64,42 +87,83 @@ Pregunta única:
 
 > ¿Trabajás en desarrollo de sistemas?
 
-- **No:** se continúa con configuración de operación. Sin API obligatoria, sin proyectos.
-- **Sí:** se habilita la rama de proyectos y se ofrece configurar el canal API.
+- **No:** se continúa con configuración de operación. Sin proyectos.
+- **Sí:** se habilita la rama de proyectos.
 
 Nunca se asume por el directorio, por el correo ni por el nombre del equipo.
 
 Al confirmar: `setup.paso = "rol"`.
 
-## Paso 4 · Áreas
+## Paso 4 · Áreas de trabajo
 
 Objetivo: declarar qué áreas son propias y cuáles ajenas.
 
 1. Pedir al usuario que indique las carpetas o listas donde trabaja habitualmente.
 2. Resolver cada una **desde la lista hacia arriba**: leer la lista, obtener su carpeta y su space. No listar spaces.
 3. Confirmar el nombre visible de cada una.
-4. Marcar `alcance: propia` o `ajena` según lo que diga el usuario.
+4. Marcar `alcance: propia` o `ajena` y `uso: trabajo` o `uso: solicitudes`.
 5. Para cada área propia, resolver estados y campos desde la lista real.
 
-Prohibido inventar un área, una lista o un estado. Si no se puede leer, no se declara.
+**Documentación.** Preguntar aparte:
+
+> ¿Hay una carpeta, sección o documento específico donde se registra documentación del equipo?
+
+Si responde que sí:
+
+- Si es un **documento de ClickUp**: registrar en `docs[]` con `id`, `nombre` y `uso: documentacion`. No se lee el contenido en este paso, solo el título y la cantidad de páginas.
+- Si es una **lista**: registrarla como área con `uso: trabajo` y marcar en el nombre que es documentación.
+
+Prohibido inventar un área, una lista, un documento o un estado. Si no se puede leer, no se declara.
 
 Al confirmar: `setup.paso = "areas"`.
 
-## Paso 5 · Proyectos (solo si es desarrollador)
+## Paso 4.5 · Zonas restringidas
 
-1. Preguntar en qué proyectos trabaja.
-2. Pedir el directorio local de cada uno.
-3. Verificar que el directorio existe.
-4. Guardar `slug`, `root`, `area` y las listas asociadas.
-5. Revisar si el proyecto ya tiene skill propia en `.agents/skills/clickup-noc-<slug>/SKILL.md`.
-   - Si existe y declara `extends: clickup-noc`: registrarla en `proyectos[].skill`.
-   - Si existe sin `extends`: informar que no se mezcla y preguntar si se usa igual.
-   - Si no existe: ofrecer crearla con `scripts\install-project.ps1`. No crearla sin pedido.
-6. Si se crea, el usuario completa los identificadores. La entrevista no los inventa.
+Preguntar de forma directa:
+
+> ¿Hay algún archivo, página, carpeta o documento con información sensible (contraseñas, claves, accesos, datos personales) que el agente no deba leer, citar, copiar ni modificar?
+
+Si responde que sí, para cada objeto:
+
+1. Pedir el nombre y la ubicación.
+2. Resolver el identificador **sin abrir el contenido**.
+3. Registrar en `sensitive[]`: `id`, `tipo`, `clase`, `nombre` y `doc_id` si es una página.
+4. Confirmar la clase: `credenciales`, `personal`, `contractual` u `otro`.
+
+Reglas que se explican al usuario en este paso:
+
+- Credenciales: no se leen nunca, ni con autorización.
+- Las demás: solo con pedido explícito y doble confirmación.
+- Nunca se copian fuera de ClickUp.
+- Nunca se modifican ni se eliminan.
+
+Si responde que no, dejar `sensitive: []` y continuar.
+
+Al confirmar: `setup.paso = "sensibles"`.
+
+## Paso 5 · Proyectos
+
+Preguntar:
+
+> ¿Cuáles de tus proyectos registran tareas en ClickUp? Solo esos. Los proyectos sin registro en ClickUp no se configuran.
+
+Para cada proyecto elegido:
+
+1. Pedir el directorio local. Verificar que existe.
+2. Guardar `slug`, `root`, `area` y las listas asociadas.
+3. **Crear la skill de extensión. Es obligatoria.** No hay opción de dejarlo sin vincular.
+   - Destino: `<repo>/.agents/skills/clickup-noc-<slug>/SKILL.md`.
+   - Si ya existe y declara `extends: clickup-noc`, registrarla y no tocarla.
+   - Si no existe, crearla con `scripts\install-project.ps1` y pedir al usuario los identificadores. La entrevista no los inventa.
+4. Si el proyecto ya tiene otro skill de ClickUp, informarlo. **No se modifica, no se depreca y no se borra.** La extensión se aplica por defecto.
+
+Después, una línea:
+
+> Si más adelante sumás un proyecto, podés engancharlo a esta misma skill global. No hace falta reconfigurar nada.
 
 Los directorios son de la máquina. No se sincronizan, no se publican, no se comparten.
 
-Si un directorio no existe, se advierte pero no se bloquea: puede estar en otro equipo.
+Si un directorio no existe, se advierte: el proyecto queda registrado pero el diagnóstico lo marcará hasta que el repo esté clonado.
 
 Al confirmar: `setup.paso = "proyectos"`.
 
@@ -114,27 +178,34 @@ Preguntar, uno por uno, qué quiere habilitar. Nunca otorgar por defecto.
 | `cerrar` | ¿Querés que pueda cerrar tareas? |
 | `comentar` | ¿Querés que pueda comentar? (por defecto no) |
 | `time_tracking` | ¿Querés que registre tiempo en tareas de desarrollo? |
+| `documentar` | ¿Querés que pueda crear o actualizar páginas de documentación? |
 | `archivar` | No se ofrece. Se pide en el momento. |
 | `eliminar` | No se ofrece. Se pide en el momento. |
 
 Cada permiso se registra con fecha, motivo y alcance.
 
+**Nunca se otorga un permiso sobre una zona restringida.** Si el usuario lo pide, se explica que está bloqueado por diseño.
+
 ## Paso 7 · Cierre
 
-1. Ejecutar `doctor.ps1`.
-2. Si falla, no se marca completo.
-3. Si pasa, escribir `setup.completo = true`, `setup.paso = "completo"` y la fecha.
-4. Informar en tres líneas: áreas configuradas, permisos otorgados, cómo se revoca un permiso.
-5. Recordar una sola cosa: la skill no va a actuar sin pedido.
+1. **Registrar la evidencia MCP.** Escribir `%USERPROFILE%\.config\clickup-noc\evidence\mcp.json` con lo verificado: usuario, zona horaria, workspace, listas con estados y campos, y documentos. Formato en `verify-mcp.md`.
+2. Ejecutar `doctor.ps1`.
+3. Si falla por algo corregible (un id mal copiado, un estado inexistente), corregir **la configuración**, nunca el motor.
+4. Si falla por otra causa, informar y pedir soporte. No se marca completo.
+5. Si pasa, escribir `setup.completo = true`, `setup.paso = "completo"` y la fecha.
+6. Informar en tres líneas: áreas configuradas, permisos otorgados, cómo se revoca un permiso.
+7. Recordar una sola cosa: la skill no va a actuar sin pedido.
 
 ## Reanudación
 
 | Estado guardado | Se retoma en |
 |---|---|
 | `no_iniciado` | Paso 0 |
-| `mcp_ok` | Paso 2 |
+| `mcp_ok` | Paso 1.5 |
+| `api_ok` | Paso 2 |
 | `lectura_ok` | Paso 3 |
 | `rol` | Paso 4 |
-| `areas` | Paso 5, o paso 6 si no es desarrollador |
+| `areas` | Paso 4.5 |
+| `sensibles` | Paso 5, o paso 6 si no es desarrollador |
 | `proyectos` | Paso 6 |
 | `completo` | Nada: ya está configurada |

@@ -335,8 +335,8 @@ try {
         Assert-Equal 'FAIL' $long.Status 'un skill de más de 60 líneas debe fallar'
 
         $legacy = @($checks | Where-Object { $_.Check -eq 'Proyecto legacy' })[0]
-        Assert-Equal 'WARN' $legacy.Status 'un skill ajeno debe advertir'
-        Assert-True ($legacy.Detail -match 'sin extends') 'el aviso debe explicar el motivo'
+        Assert-Equal 'FAIL' $legacy.Status 'un proyecto sin extensión debe fallar'
+        Assert-True ($legacy.Detail -match 'extensión') 'el aviso debe explicar la falta de extensión'
 
         Assert-True ($result.ok -eq $false) 'el resultado global debe reflejar los fallos'
     }
@@ -351,6 +351,98 @@ try {
         $content = [System.IO.File]::ReadAllText($file, [System.Text.Encoding]::UTF8)
         Assert-True ($content -match 'extends: clickup-noc') 'falta extends'
         Assert-True ($content -match 'name: clickup-noc-fresh') 'falta el nombre'
+    }
+
+    Write-Host ''
+    Write-Host 'Zonas restringidas y evidencia'
+
+    Test-Case 'una zona restringida bloquea permisos y escrituras' {
+        $profilePath = Join-Path $env:CLICKUP_NOC_HOME 'profile.json'
+        $current = Read-JsonFile $profilePath
+        $current | Add-Member -NotePropertyName 'sensitive' -NotePropertyValue @(
+            [pscustomobject]@{ id = 'SENSITIVE'; tipo = 'list'; clase = 'credenciales'; nombre = 'Passwords' }
+        ) -Force
+        $utf8 = New-Object System.Text.UTF8Encoding($false)
+        [System.IO.File]::WriteAllText($profilePath, ($current | ConvertTo-Json -Depth 12), $utf8)
+
+        $grantBlocked = $false
+        try { Add-ClickUpGrant -ListId 'SENSITIVE' -Operations @('crear') -Scope 'propia' -Motive 'test' -GrantedBy 'test' } catch { $grantBlocked = $true }
+        Assert-True $grantBlocked 'no debería permitir otorgar un permiso'
+
+        $writeBlocked = $false
+        try { Assert-ClickUpWriteAllowed -ListId 'SENSITIVE' -Operation 'crear' } catch { $writeBlocked = $true }
+        Assert-True $writeBlocked 'no debería permitir escribir'
+    }
+
+    Test-Case 'una zona restringida no puede ser un área' {
+        $profilePath = Join-Path $env:CLICKUP_NOC_HOME 'profile.json'
+        $current = Read-JsonFile $profilePath
+        $current.areas = @([pscustomobject]@{ id = 'x'; nombre = 'X'; alcance = 'propia'; list_ids = @('SENSITIVE') })
+        $errors = Test-ClickUpProfileShape -Profile $current
+        Assert-True ($errors.Count -gt 0) 'debería rechazar el perfil'
+    }
+
+    Test-Case 'sin token, la evidencia MCP cierra el diagnóstico' {
+        $evHome = Join-Path $tempRoot 'ev'
+        New-Item -ItemType Directory -Path $evHome -Force | Out-Null
+        $prevHome = $env:CLICKUP_NOC_HOME
+        $prevToken = $env:CLICKUP_NOC_TOKEN
+        $env:CLICKUP_NOC_HOME = $evHome
+        $env:CLICKUP_NOC_TOKEN = $null
+        $utf8 = New-Object System.Text.UTF8Encoding($false)
+
+        try {
+            $p = [ordered]@{
+                schema_version = 1
+                empresa        = [ordered]@{ team_id = 'DEMO_TEAM'; nombre = 'Demo' }
+                workspaces     = [ordered]@{ principal = 'DEMO_TEAM'; habilitados = @('DEMO_TEAM') }
+                canales        = [ordered]@{ mcp = $true; api = $false }
+                areas          = @([ordered]@{
+                        id = 'demo'; nombre = 'Demo'; alcance = 'propia'; list_ids = @('EV_LIST')
+                        estados = [ordered]@{ abierto = 'pendiente' }
+                    })
+                proyectos      = @()
+                propuestas     = [ordered]@{ list_id = '' }
+                docs           = @([ordered]@{ id = 'EV_DOC'; nombre = 'Doc'; uso = 'documentacion' })
+                sensitive      = @()
+            }
+            [System.IO.File]::WriteAllText((Join-Path $evHome 'profile.json'), ($p | ConvertTo-Json -Depth 12), $utf8)
+            [System.IO.File]::WriteAllText((Join-Path $evHome 'grants.json'), '{"schema_version":1,"grants":[]}', $utf8)
+            [System.IO.File]::WriteAllText((Join-Path $evHome 'state.json'), '{"setup":{"paso":"completo","completo":true,"fecha":null},"motor":{"version":"1.3.0","perfil_esquema":1},"reglas":{"aceptadas":[],"version_manifiesto":""}}', $utf8)
+
+            $evidence = [ordered]@{
+                schema_version = 1
+                generated      = (Get-Date).ToString('o')
+                source         = 'mcp'
+                agent          = 'test'
+                user           = [ordered]@{ id = '1'; username = 'Test'; email = 'test@example.invalid'; timezone = 'America/Buenos_Aires' }
+                workspace      = [ordered]@{ id = 'DEMO_TEAM'; name = 'Demo' }
+                lists          = @([ordered]@{ id = 'EV_LIST'; name = 'Lista'; space_id = 'SP'; folder_id = 'F'; statuses = @('pendiente'); fields = @() })
+                docs           = @([ordered]@{ id = 'EV_DOC'; name = 'Doc'; pages = 3 })
+            }
+            $evDir = Join-Path $evHome 'evidence'
+            New-Item -ItemType Directory -Path $evDir -Force | Out-Null
+            [System.IO.File]::WriteAllText((Join-Path $evDir 'mcp.json'), ($evidence | ConvertTo-Json -Depth 8), $utf8)
+
+            $output = & $exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repoRoot 'dist\scripts\doctor.ps1') -Json
+            $result = (($output -join "`n") | ConvertFrom-Json)
+            $area = @($result.checks | Where-Object { $_.Check -eq 'Área Demo' })[0]
+            Assert-Equal 'OK' $area.Status "área: $($area.Detail)"
+            $doc = @($result.checks | Where-Object { $_.Check -eq 'Documento Doc' })[0]
+            Assert-Equal 'OK' $doc.Status "doc: $($doc.Detail)"
+            Assert-True ($result.ok -eq $true) 'no debería haber fallos con evidencia'
+
+            Remove-Item -LiteralPath (Join-Path $evDir 'mcp.json') -Force
+            $output2 = & $exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repoRoot 'dist\scripts\doctor.ps1') -Json
+            $result2 = (($output2 -join "`n") | ConvertFrom-Json)
+            $evCheck = @($result2.checks | Where-Object { $_.Check -eq 'Evidencia MCP' })[0]
+            Assert-Equal 'WARN' $evCheck.Status 'sin evidencia debe advertir'
+            Assert-True ($result2.ok -eq $true) 'sin token y sin evidencia no debe fallar'
+        }
+        finally {
+            $env:CLICKUP_NOC_HOME = $prevHome
+            $env:CLICKUP_NOC_TOKEN = $prevToken
+        }
     }
 
     Write-Host ''

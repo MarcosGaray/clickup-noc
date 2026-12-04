@@ -4,6 +4,32 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Versionado se
 
 Tipos de cambio: `motor`, `regla`, `esquema`, `seguridad`, `script`, `docs`.
 
+## [1.3.0] - 2026-12-04
+
+### regla
+- `SEC-01` a `SEC-05`: zonas restringidas. Credenciales sin excepción; el resto con pedido explícito y doble confirmación.
+- `DOC-01` a `DOC-04`: la documentación vive en Docs, nunca se elimina y se escribe con permiso `documentar`.
+- `ESC-06`: ante un error, el agente nunca propone ni modifica el motor.
+- `GRD-07` actualizado: con varios skills en el proyecto se aplica la extensión por defecto; el skill previo queda intacto.
+
+### motor
+- Entrevista: paso 1.5 (ofrecer token de API), paso 4 (documentación), paso 4.5 (zonas restringidas), paso 5 (extensión obligatoria), cierre con evidencia.
+- `verify-mcp.md`: formato de la evidencia que el agente registra al verificar por MCP.
+
+### esquema
+- `areas[].uso`, `docs[]`, `sensitive[]`.
+- Nueva operación de permiso `documentar`.
+
+### script
+- `doctor` funciona con token o sin token. Sin token valida la evidencia MCP y no falla.
+- `doctor` exige la skill de extensión en cada proyecto registrado.
+- `doctor` detecta permisos vigentes sobre zonas restringidas.
+- `doctor` valida documentos por API o por evidencia.
+- La puerta de escritura bloquea cualquier destino declarado como zona restringida.
+
+### docs
+- `SEC`, `DOC` y el modo sin token documentados en `SKILL.md`.
+
 ## [1.2.0] - 2026-12-04
 
 ### regla

@@ -1,6 +1,6 @@
 # Escalamiento
 
-> Reglas `ESC-01` a `ESC-05`.
+> Reglas `ESC-01` a `ESC-06`.
 
 ## ESC-01 · Cuándo preguntar
 
@@ -52,3 +52,14 @@ Si el usuario pide un comportamiento que la skill no contempla, o propone una me
 4. Se crea la tarea en la lista de propuestas solo con confirmación explícita.
 
 Detalle en `workflows/propose-change.md`.
+
+## ESC-06 · Nunca modificar el motor
+
+Ante cualquier error, traba o comportamiento inesperado, el agente **no** propone ni ejecuta cambios en el motor: reglas, scripts, workflows, manifiesto o esquema.
+
+- No edita archivos del skill instalado.
+- No ofrece "corregir doctor" ni "ajustar la regla" como opción.
+- Informa el error exacto y sugiere pedir soporte al mantenedor de la skill.
+- Las mejoras van por `workflows/propose-change.md`, nunca por edición en caliente.
+
+Aplica incluso si el agente cree haber encontrado la causa.
