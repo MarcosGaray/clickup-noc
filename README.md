@@ -4,6 +4,8 @@ Skill genérica de ClickUp para agentes. Operatoria segura, permisos explícitos
 
 ¿Primera vez? Empezá por [`WELCOME.md`](WELCOME.md): qué cubre y para qué sirve, en lenguaje llano.
 
+¿Qué cambió? Ver [`RELEASES.md`](RELEASES.md).
+
 ## Qué resuelve
 
 - Un agente que **pregunta antes de escribir** y no actúa por iniciativa propia.

@@ -1,6 +1,6 @@
 {
-    "version":  "1.4.0",
-    "generated":  "2026-12-05T09:10:42.8713066-03:00",
+    "version":  "1.4.1",
+    "generated":  "2026-12-05T09:32:00.4065922-03:00",
     "files":  {
                   "areas/_template.md":  "853eae289fea21e7fc5f5768a5c661f8709d7390b6b01734c5dbb0797ff06ab1",
                   "reference/clickup-api.md":  "783d16b3ab3c7fd97db62a34fc3c2187fe688ba625846c50fea7c3da4617d17c",
@@ -25,7 +25,7 @@
                   "workflows/close-task.md":  "49ff01189d15034ffa7dc9751f907d080b4ac3fbde5cd4e38e6224da9d3599f9",
                   "workflows/create-task.md":  "d91d9fde44c0e0f97f206acbcc0d16de348e6706986fd0e86014c7dbad5fe66f",
                   "workflows/propose-change.md":  "ba1d9a30bf70455305acbc0b1c39ef4c79c01dda6c2d2463f0a642590698cdad",
-                  "workflows/setup-interview.md":  "171f840c18d199d465589cd6b2da00a0073a6b83ff6f34fcbae3d434b67d86e9",
+                  "workflows/setup-interview.md":  "f19e55b496e06a485d082d3044faf8baf32259205523b64e26587b3959d4f99b",
                   "workflows/track-time.md":  "68974567409d723087a978fe58df4b06c04f2b4bf82bd5b0c49205d7cd0df821",
                   "workflows/update-engine.md":  "4464c050b4bfbb10ca209b8a216e4db1b9b8ff61cc9dfa20c5158a2ad706488b",
                   "workflows/verify-mcp.md":  "8dab4790dbf889555e1eda65f73608d204c54a66a081d7a40f71b5c119928186"

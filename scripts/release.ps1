@@ -36,7 +36,7 @@ function Fail {
 
 # --- Layout ---
 
-foreach ($required in @('dist', 'schema', 'scripts', 'tests', 'templates', 'VERSION', 'CHANGELOG.md', 'AGENTS.md', 'README.md')) {
+foreach ($required in @('dist', 'schema', 'scripts', 'tests', 'templates', 'VERSION', 'CHANGELOG.md', 'RELEASES.md', 'AGENTS.md', 'README.md')) {
     if (-not (Test-Path -LiteralPath (Join-Path $repoRoot $required))) {
         Fail "Falta $required en el repositorio."
     }
@@ -59,6 +59,11 @@ if ($Version -ne $fileVersion) {
 $changelog = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'CHANGELOG.md'), [System.Text.Encoding]::UTF8)
 if ($changelog -notmatch [regex]::Escape("[$Version]")) {
     Fail "CHANGELOG.md no tiene una entrada para $Version."
+}
+
+$releases = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'RELEASES.md'), [System.Text.Encoding]::UTF8)
+if ($releases -notmatch ('(?m)^##\s+v' + [regex]::Escape($Version) + '\b')) {
+    Fail "RELEASES.md no tiene una sección para v$Version."
 }
 
 Write-Host "Versión $Version" -ForegroundColor Green
@@ -104,4 +109,4 @@ if ($mismatches.Count -gt 0) {
 
 Write-Host ''
 Write-Host "Listo para publicar $Version" -ForegroundColor Green
-Write-Host 'Siguiente: git tag v' + $Version + ' && git push --tags'
+Write-Host ("Siguiente: git tag v{0} && git push --tags" -f $Version)

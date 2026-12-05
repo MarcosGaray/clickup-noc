@@ -18,3 +18,5 @@
 Hoy, cuando le pedís algo a un asistente conectado a ClickUp, puede hacer de más, de menos, o en el lugar equivocado. Esta skill cambia eso: el asistente hace exactamente lo que le pedís, en la lista correcta, y deja constancia de lo que hizo. Si algo no está claro, pregunta. Si algo no está permitido, se detiene. No hace falta saber ClickUp de memoria ni conocer las reglas internas: la herramienta las aplica por vos. Y cuando el equipo mejora esas reglas, las recibís sin perder tu configuración.
 
 En una frase: **menos riesgo de desastre, menos preguntas repetidas, y siempre queda registro de lo que pasó.**
+
+¿Qué cambió en cada versión? Ver [`RELEASES.md`](RELEASES.md).

@@ -96,6 +96,7 @@ Si un repositorio tiene un skill de ClickUp sin `extends`, `doctor` avisa: no se
 ## Checklist de release
 
 - [ ] `CHANGELOG.md` actualizado con el tipo correcto.
+- [ ] `RELEASES.md` tiene la sección `## v<versión>`, en lenguaje llano.
 - [ ] `VERSION` coincide con la última entrada del changelog.
 - [ ] `schema_version` subido si cambió el perfil.
 - [ ] Versión del manifiesto de reglas subida si cambió una regla.

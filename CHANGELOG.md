@@ -4,6 +4,17 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Versionado se
 
 Tipos de cambio: `motor`, `regla`, `esquema`, `seguridad`, `script`, `docs`.
 
+## [1.4.1] - 2026-12-05
+
+### motor
+- Mensaje de bienvenida al inicio de la configuración, con objetivo y ventajas.
+- Mensaje de cierre con invitación a dar feedback al creador.
+
+### docs
+- `RELEASES.md` con el detalle de cambios por versión.
+- `release.ps1` valida que exista la sección de la versión en `RELEASES.md`.
+- Enlaces desde `README.md` y `WELCOME.md`.
+
 ## [1.4.0] - 2026-12-05
 
 ### esquema

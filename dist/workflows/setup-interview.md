@@ -2,6 +2,18 @@
 
 Se ejecuta la primera vez y cada vez que `state.setup.completo` sea `false`. Es la **única** acción permitida hasta terminar.
 
+## Mensaje de bienvenida
+
+Se muestra una sola vez, al inicio de la primera configuración. Si `pasos_completados` ya tiene elementos, no se repite.
+
+> Te voy a ayudar a configurar la skill de ClickUp.
+>
+> Sirve para que tu agente opere el espacio con reglas claras: hace lo que le pedís, pregunta antes de escribir, respeta las áreas donde no trabajás y deja registro de lo que hizo. No inventa datos ni actúa por su cuenta.
+>
+> Ventajas: permisos por lista y por acción, fechas con hora, tiempo registrado sin tocar tu cronómetro, y actualizaciones que no pisan tu configuración.
+>
+> Son unos minutos, en pasos cortos. Después podés cambiarlo cuando quieras.
+
 ## Reglas de la entrevista
 
 1. **Un paso por vez.** No se avanza sin verificación del paso actual.
@@ -227,6 +239,16 @@ Paso completado: `permisos`.
 6. Si pasa, escribir `setup.completo = true`, `setup.fecha` y agregar `cierre`.
 7. Informar en tres líneas: áreas configuradas, permisos otorgados, cómo se revoca un permiso.
 8. Recordar una sola cosa: la skill no va a actuar sin pedido.
+
+## Mensaje de cierre
+
+Se muestra una sola vez, al marcar `cierre`.
+
+> Listo. La skill quedó configurada.
+>
+> Gracias por usarla. Si ves algo que se puede mejorar o que no te cerró, dale el aviso al creador. Todo feedback constructivo es tenido en cuenta.
+
+Si el usuario responde con una mejora, seguir `propose-change.md`. El mensaje visible no promete cambios inmediatos.
 
 ## Migración de perfiles anteriores
 

@@ -1,0 +1,65 @@
+# Releases
+
+Cambios que se ven al usar la skill. El detalle técnico está en [CHANGELOG.md](CHANGELOG.md).
+
+| Versión | Fecha | Lo más importante |
+|---|---|---|
+| 1.4.1 | 2026-12-05 | Bienvenida, cierre y esta página |
+| 1.4.0 | 2026-12-05 | Reanudación por pasos y permisos por documento |
+| 1.3.2 | 2026-12-05 | Extensiones sin límite de líneas |
+| 1.3.1 | 2026-12-05 | Documentos en API v3 |
+| 1.3.0 | 2026-12-04 | Zonas restringidas y documentación |
+| 1.2.0 | 2026-12-04 | Registro de tiempo local |
+| 1.1.0 | 2026-12-04 | Skills por proyecto |
+| 1.0.0 | 2026-12-04 | Versión inicial |
+
+## v1.4.1
+
+- Mensaje de bienvenida al configurar.
+- Mensaje de cierre con invitación a dar feedback.
+- Esta página.
+
+## v1.4.0
+
+- La configuración se retoma por pasos: un paso nuevo se ejecuta al actualizar.
+- Los permisos de documentación van sobre el documento, no sobre listas.
+- Migración automática de permisos y estado.
+- El validador rechaza claves desconocidas.
+- Varios skills en un proyecto: gana la extensión, sin preguntar.
+
+## v1.3.2
+
+- Las extensiones de proyecto ya no tienen límite de 60 líneas.
+
+## v1.3.1
+
+- Los documentos se validan con la API v3. Antes daban 404.
+
+## v1.3.0
+
+- Zonas restringidas: credenciales que no se leen ni se copian.
+- Documentación en Docs, sin eliminación.
+- El diagnóstico funciona sin token.
+- Extensión obligatoria por proyecto.
+
+## v1.2.0
+
+- Registro de tiempo local. El agente no toca el cronómetro nativo.
+
+## v1.1.0
+
+- Precedencia por proyecto: cada repositorio puede tener su skill.
+- Plantilla y script para crearla.
+
+## v1.0.0
+
+- Versión inicial: reglas, workflows, instalación, actualización y diagnóstico.
+
+## Cómo actualizar
+
+```powershell
+git pull
+scripts\update.ps1
+```
+
+Si hay reglas nuevas, el diagnóstico pide aceptarlas.
