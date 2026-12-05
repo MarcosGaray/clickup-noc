@@ -142,6 +142,21 @@ try {
         Assert-True ($errors.Count -gt 0) 'debería rechazarse'
     }
 
+    Test-Case 'la URL del cliente respeta v2, v3 y los booleanos' {
+        $u1 = Get-ClickUpUri -Path 'task/123'
+        Assert-Equal 'https://api.clickup.com/api/v2/task/123' $u1 'base v2'
+
+        $u2 = Get-ClickUpUri -Path 'workspaces/1/docs/2' -BaseUrl (Get-ClickUpApiBaseV3)
+        Assert-Equal 'https://api.clickup.com/api/v3/workspaces/1/docs/2' $u2 'base v3'
+
+        $u3 = Get-ClickUpUri -Path 'team/1/task' -Query @{ include_closed = $true; subtasks = $false }
+        Assert-True ($u3 -match 'include_closed=true') "booleanos: $u3"
+        Assert-True ($u3 -match 'subtasks=false') "booleanos: $u3"
+
+        $u4 = Get-ClickUpUri -Path 'https://example.invalid/x'
+        Assert-Equal 'https://example.invalid/x' $u4 'URL absoluta'
+    }
+
     Write-Host ''
     Write-Host 'Instalación y actualización'
 

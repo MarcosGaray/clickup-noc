@@ -37,6 +37,21 @@ Workspace (team)  ->  Space  ->  Folder  ->  List  ->  Task
 | Estados y campos | estados en `GET list/{list_id}`; campos en `GET list/{list_id}/field` |
 | Comentarios | `GET task/{task_id}/comment` |
 
+## Docs
+
+ClickUp Docs **no vive en v2**. Usa v3:
+
+| Acción | Endpoint |
+|---|---|
+| Listar documentos | `GET https://api.clickup.com/api/v3/workspaces/{workspace_id}/docs` |
+| Documento | `GET https://api.clickup.com/api/v3/workspaces/{workspace_id}/docs/{doc_id}` |
+
+`GET /api/v2/workspace/{workspace_id}/docs/{doc_id}` devuelve **404**. El cliente acepta una base distinta:
+
+```powershell
+Invoke-ClickUpApi -Method GET -BaseUrl (Get-ClickUpApiBaseV3) -Path "workspaces/$teamId/docs/$docId"
+```
+
 Paginación: 100 por página. Cortar en última página o con menos de 100.
 
 ## Trampas conocidas
@@ -78,6 +93,10 @@ Bytes UTF-8 con `charset=utf-8` al escribir; decodificación UTF-8 explícita al
 ### Límites
 
 100 solicitudes por minuto en planes Business. El error incluye cuándo reintentar. Un reintento por operación.
+
+### Docs en v3
+
+La API de Docs no está en v2. `GET /api/v2/workspace/.../docs/...` devuelve 404 aunque el id exista. Usar `https://api.clickup.com/api/v3/workspaces/{workspace_id}/docs/{doc_id}`.
 
 ## Campos de fecha: qué guardar
 

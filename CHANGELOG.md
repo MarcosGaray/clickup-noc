@@ -4,6 +4,16 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Versionado se
 
 Tipos de cambio: `motor`, `regla`, `esquema`, `seguridad`, `script`, `docs`.
 
+## [1.3.1] - 2026-12-05
+
+### script
+- `ClickUpApi.ps1`: parámetro `-BaseUrl` y helper `Get-ClickUpUri`. Acepta rutas relativas con base configurable y URLs absolutas.
+- `doctor.ps1`: la validación de documentos usa la API v3 (`workspaces/{id}/docs/{doc}`). Antes usaba v2 y devolvía 404 con documentos válidos.
+- Test de construcción de URL: v2 por defecto, v3 explícito y query en minúscula.
+
+### docs
+- Endpoints de Docs en v3 y la trampa documentada en `reference/clickup-api.md`.
+
 ## [1.3.0] - 2026-12-04
 
 ### regla

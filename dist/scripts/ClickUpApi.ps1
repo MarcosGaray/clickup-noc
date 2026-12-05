@@ -30,6 +30,11 @@ catch {
 }
 
 $script:ClickUpApiBase = 'https://api.clickup.com/api/v2'
+$script:ClickUpApiV3 = 'https://api.clickup.com/api/v3'
+
+function Get-ClickUpApiBaseV3 {
+    return $script:ClickUpApiV3
+}
 
 $script:ClickUpMutationAllowlist = @(
     '^list/[^/]+/task$',
@@ -149,16 +154,40 @@ function Invoke-ClickUpHttp {
     }
 }
 
+function Get-ClickUpUri {
+    <#
+    .SYNOPSIS
+        Construye la URL final. Acepta una ruta relativa y una base, o una URL absoluta.
+    #>
+    param(
+        [Parameter(Mandatory = $true)][string]$Path,
+        [hashtable]$Query,
+        [string]$BaseUrl = 'https://api.clickup.com/api/v2'
+    )
+
+    if ($Path -match '^https?://') {
+        $resolved = $Path.TrimEnd('/')
+    }
+    else {
+        $resolved = '{0}/{1}' -f $BaseUrl.TrimEnd('/'), $Path.TrimStart('/')
+    }
+
+    return ($resolved + (Build-ClickUpQuery -Query $Query))
+}
+
 function Invoke-ClickUpApi {
     <#
     .SYNOPSIS
         Llamada HTTP con guardas. Devuelve el objeto deserializado.
+    .DESCRIPTION
+        La base por defecto es v2. ClickUp Docs vive en v3: pasar -BaseUrl.
     #>
     param(
         [ValidateSet('GET', 'POST', 'PUT', 'DELETE')][string]$Method = 'GET',
         [Parameter(Mandatory = $true)][string]$Path,
         [hashtable]$Query,
         $Body = $null,
+        [string]$BaseUrl = 'https://api.clickup.com/api/v2',
         [switch]$AllowDestructive,
         [switch]$AllowUnlisted,
         [int]$MaxRetries = 1
@@ -188,7 +217,7 @@ function Invoke-ClickUpApi {
     }
 
     $token = Get-ClickUpToken
-    $uri = '{0}/{1}{2}' -f $script:ClickUpApiBase, $clean, (Build-ClickUpQuery -Query $Query)
+    $uri = Get-ClickUpUri -Path $clean -Query $Query -BaseUrl $BaseUrl
 
     $headers = @{ Authorization = $token }
     $bytes = $null

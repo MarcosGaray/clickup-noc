@@ -471,7 +471,7 @@ else {
             $docName = [string](Get-Prop $doc 'nombre' $docId)
             if (-not $teamId -or -not $docId) { continue }
             try {
-                $remote = Invoke-ClickUpApi -Method GET -Path "workspace/$teamId/docs/$docId"
+                $remote = Invoke-ClickUpApi -Method GET -BaseUrl (Get-ClickUpApiBaseV3) -Path "workspaces/$teamId/docs/$docId"
                 Add-Check "Documento $docName" 'OK' "Doc $docId accesible"
             }
             catch {
