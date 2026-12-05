@@ -71,5 +71,5 @@ Write-Host ''
 Write-Host ("Skill de proyecto creada: {0}" -f $targetFile) -ForegroundColor Green
 Write-Host ''
 Write-Host 'Siguiente paso: completar el alcance, las reglas y las diferencias.'
-Write-Host 'Máximo 60 líneas. Si duplica una regla global, no es un delta: es un fork.'
+Write-Host 'Sin límite de líneas. Si duplica una regla global, no es un delta: es un fork.'
 Write-Host 'Después, registrar el proyecto en el perfil con el slug y la ruta.'

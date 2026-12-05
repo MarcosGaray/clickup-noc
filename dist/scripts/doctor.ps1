@@ -257,11 +257,6 @@ if ($null -ne $profile) {
             }
 
             $lines = [System.IO.File]::ReadAllLines($skillFile, [System.Text.Encoding]::UTF8)
-            if ($lines.Length -gt 60) {
-                Add-Check "Proyecto $slug" 'FAIL' "$($dir.Name) tiene $($lines.Length) líneas. El máximo es 60: es un fork, no un delta."
-                continue
-            }
-
             $front = Get-SkillFrontmatter -Lines $lines
             if ($front['extends'] -ne 'clickup-noc') {
                 Add-Check "Proyecto $slug" 'FAIL' "$($dir.Name) no declara extends: clickup-noc."

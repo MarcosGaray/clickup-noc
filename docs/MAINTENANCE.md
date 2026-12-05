@@ -77,7 +77,7 @@ Cada repositorio de desarrollo puede tener su propia skill, que complementa a la
 Reglas:
 
 - Declara `extends: clickup-noc`, `project: <slug>` y `requires: ">=x.y.z"`.
-- Máximo 60 líneas. Es un delta, no una copia.
+- Sin límite de líneas. Lo que importa es que sea un delta coherente, no una copia.
 - No puede desactivar `GRD-04`.
 - Se crea con `scripts\install-project.ps1 -ProjectRoot <ruta> -Slug <slug>`.
 - `doctor` la valida cuando el proyecto está registrado en el perfil.

@@ -4,6 +4,19 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Versionado se
 
 Tipos de cambio: `motor`, `regla`, `esquema`, `seguridad`, `script`, `docs`.
 
+## [1.3.2] - 2026-12-05
+
+### regla
+- Se elimina el límite de 60 líneas para las skills de extensión de proyecto. El requisito real es que declaren `extends: clickup-noc` y no dupliquen la skill global; la extensión puede ser tan larga como necesite el dominio.
+
+### script
+- `doctor.ps1`: deja de fallar por longitud de la skill de extensión.
+- `install-project.ps1` y la plantilla de proyecto: sin mención al máximo de líneas.
+- `tests/run-tests.ps1`: ahora exige que una extensión larga sea aceptada.
+
+### docs
+- `docs/MAINTENANCE.md`: regla de extensión actualizada.
+
 ## [1.3.1] - 2026-12-05
 
 ### script

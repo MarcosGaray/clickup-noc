@@ -1,6 +1,6 @@
 {
-    "version":  "1.3.1",
-    "generated":  "2026-12-05T08:27:08.3678647-03:00",
+    "version":  "1.3.2",
+    "generated":  "2026-12-05T08:36:10.0954962-03:00",
     "files":  {
                   "areas/_template.md":  "853eae289fea21e7fc5f5768a5c661f8709d7390b6b01734c5dbb0797ff06ab1",
                   "reference/clickup-api.md":  "87bfcd56b698e34788db934528463ddf96fef7e20a22031263082b8268afd8da",
@@ -19,7 +19,7 @@
                   "scripts/ClickUpApi.ps1":  "4609d7ab2203ce927c2eedc81a3c978d8a1387cd117c45ec4b7ead817274e6a1",
                   "scripts/ClickUpConfig.ps1":  "fd2f0905e6edb6edb35d83b443513d9d15325912a5c85012ac711b893cb32279",
                   "scripts/ClickUpTime.ps1":  "db38c1e5ce5e72d6cf3a64cb03c2ec8fa795396fd68a82a7551d69f8d9a1e84b",
-                  "scripts/doctor.ps1":  "93e9917fc0bb91b84f1c158468312fec6afab212c4591c9efd4e34d45086b3f3",
+                  "scripts/doctor.ps1":  "04737cb86da5e0b494350eb25ebf707d50d20d4efa1072d7aee520be7976f205",
                   "SKILL.md":  "9a155b972766966ab06473847711ef5c3694eb1c0612ab06d96bedf0ddebe833",
                   "workflows/audit.md":  "f29e1fa1a19d4b5d1ac5d3b6b7eab07b44ffc310e100930f6bf8f06a0f201f91",
                   "workflows/close-task.md":  "49ff01189d15034ffa7dc9751f907d080b4ac3fbde5cd4e38e6224da9d3599f9",

@@ -28,7 +28,6 @@ requires: ">=1.0.0"
 - <solo lo que cambia; si una regla global aplica igual, no se repite>
 
 <!--
-Máximo 60 líneas.
 No repetir reglas de la skill global.
 No incluir tokens, credenciales, rutas personales ni identificadores de otras áreas.
 Una skill de proyecto no puede desactivar GRD-04 (eliminar o archivar sin confirmación).

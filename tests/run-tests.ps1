@@ -347,7 +347,7 @@ try {
         Assert-Equal 'FAIL' $noExt.Status 'un skill sin extends debe fallar'
 
         $long = @($checks | Where-Object { $_.Check -eq 'Proyecto long' })[0]
-        Assert-Equal 'FAIL' $long.Status 'un skill de más de 60 líneas debe fallar'
+        Assert-Equal 'OK' $long.Status 'un skill largo con extends debe aceptarse: no hay límite de líneas'
 
         $legacy = @($checks | Where-Object { $_.Check -eq 'Proyecto legacy' })[0]
         Assert-Equal 'FAIL' $legacy.Status 'un proyecto sin extensión debe fallar'
