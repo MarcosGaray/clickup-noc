@@ -23,7 +23,7 @@ Todo proyecto que registre tareas en ClickUp **debe** tener su skill de extensi�
 
 Esta skill retiene el piso de plataforma: transporte, credenciales, codificación, y la prohibición de eliminar o archivar sin confirmación (`GRD-04`). Una skill de proyecto no puede desactivarlo.
 
-Si existe un skill de ClickUp en el proyecto **sin** `extends`, no se mezcla: preguntar cuál usar.
+Si el proyecto tiene **varios** skills de ClickUp, se aplica la extensión (`clickup-noc-*`) por defecto. Si solo tiene uno **sin** `extends`, se aplica esta skill y se informa que falta la extensión. Nunca se pregunta cuál usar.
 
 Cuando aplique una regla del proyecto, decilo: "aplicando la skill del proyecto <slug>".
 

@@ -98,7 +98,7 @@ function New-ClickUpConfig {
 
     $grantsPath = Join-Path $root 'grants.json'
     if (-not (Test-Path -LiteralPath $grantsPath) -or $Force) {
-        $grants = [ordered]@{ schema_version = 1; grants = @() }
+        $grants = [ordered]@{ schema_version = 2; grants = @() }
         Write-ClickUpJson -Path $grantsPath -Object $grants
     }
 
@@ -116,9 +116,103 @@ function Get-ClickUpState {
 function Get-ClickUpGrantsDocument {
     $doc = Read-ClickUpJson -Path (Get-ClickUpConfigPath 'grants.json')
     if ($null -eq $doc) {
-        return [pscustomobject]@{ schema_version = 1; grants = @() }
+        return [pscustomobject]@{ schema_version = 2; grants = @() }
     }
     return $doc
+}
+
+function Get-ClickUpGrantTarget {
+    param($Grant)
+    $target = [string](Get-Prop $Grant 'target_id' '')
+    if (-not $target) { $target = [string](Get-Prop $Grant 'list_id' '') }
+    $type = [string](Get-Prop $Grant 'target_type' '')
+    if (-not $type) { $type = 'list' }
+    return [pscustomobject]@{ id = $target; type = $type }
+}
+
+function Update-ClickUpGrantsSchema {
+    <#
+    .SYNOPSIS
+        Migra grants v1 (list_id) a v2 (target_id + target_type). Aditiva.
+    #>
+    param([string]$Path)
+
+    if (-not $Path) { $Path = Get-ClickUpConfigPath 'grants.json' }
+    if (-not (Test-Path -LiteralPath $Path)) { return $false }
+
+    $doc = Read-ClickUpJson -Path $Path
+    if ($null -eq $doc) { return $false }
+
+    $grants = @(Get-Prop $doc 'grants' @())
+    $changed = $false
+
+    foreach ($g in $grants) {
+        if (-not (Get-Prop $g 'target_id' '')) {
+            $legacy = [string](Get-Prop $g 'list_id' '')
+            if ($legacy) {
+                $g | Add-Member -NotePropertyName 'target_id' -NotePropertyValue $legacy -Force
+                $g | Add-Member -NotePropertyName 'target_type' -NotePropertyValue 'list' -Force
+                $changed = $true
+            }
+        }
+    }
+
+    if ((Get-Prop $doc 'schema_version' 0) -lt 2) {
+        $doc | Add-Member -NotePropertyName 'schema_version' -NotePropertyValue 2 -Force
+        $changed = $true
+    }
+
+    if ($changed) {
+        Write-ClickUpJson -Path $Path -Object $doc
+    }
+    return $changed
+}
+
+function Update-ClickUpStateSchema {
+    <#
+    .SYNOPSIS
+        Agrega entrevista_version y pasos_completados a estados anteriores.
+    #>
+    param([string]$Path)
+
+    if (-not $Path) { $Path = Get-ClickUpConfigPath 'state.json' }
+    if (-not (Test-Path -LiteralPath $Path)) { return $false }
+
+    $state = Read-ClickUpJson -Path $Path
+    if ($null -eq $state) { return $false }
+    $setup = Get-Prop $state 'setup'
+    if ($null -eq $setup) { return $false }
+
+    $changed = $false
+
+    if ($null -eq $setup.PSObject.Properties['entrevista_version']) {
+        $setup | Add-Member -NotePropertyName 'entrevista_version' -NotePropertyValue 2 -Force
+        $changed = $true
+    }
+
+    if ($null -eq $setup.PSObject.Properties['pasos_completados']) {
+        $map = @{
+            'no_iniciado' = @()
+            'mcp_ok'      = @('entorno', 'mcp')
+            'api_ok'      = @('entorno', 'mcp', 'api')
+            'lectura_ok'  = @('entorno', 'mcp', 'api', 'lectura')
+            'rol'         = @('entorno', 'mcp', 'api', 'lectura', 'rol')
+            'areas'       = @('entorno', 'mcp', 'api', 'lectura', 'rol', 'areas')
+            'sensibles'   = @('entorno', 'mcp', 'api', 'lectura', 'rol', 'areas', 'sensibles')
+            'proyectos'   = @('entorno', 'mcp', 'api', 'lectura', 'rol', 'areas', 'proyectos')
+            'permisos'    = @('entorno', 'mcp', 'api', 'lectura', 'rol', 'areas', 'proyectos', 'permisos')
+            'completo'    = @('entorno', 'mcp', 'api', 'lectura', 'rol', 'areas', 'sensibles', 'proyectos', 'permisos', 'cierre')
+        }
+        $paso = [string](Get-Prop $setup 'paso' 'no_iniciado')
+        $steps = if ($map.ContainsKey($paso)) { $map[$paso] } else { @() }
+        $setup | Add-Member -NotePropertyName 'pasos_completados' -NotePropertyValue @($steps) -Force
+        $changed = $true
+    }
+
+    if ($changed) {
+        Write-ClickUpJson -Path $Path -Object $state
+    }
+    return $changed
 }
 
 function Test-ClickUpSetupComplete {
@@ -141,6 +235,21 @@ function Set-ClickUpSetupStep {
     $setup.completo = [bool]$Complete
     if ($Complete) { $setup.fecha = (Get-Date).ToString('o') }
     Write-ClickUpJson -Path (Get-ClickUpConfigPath 'state.json') -Object $state
+}
+
+function Add-ClickUpUnknownKeyErrors {
+    param(
+        $Object,
+        [string[]]$Allowed,
+        [string]$Context,
+        $Errors
+    )
+    if ($null -eq $Object) { return }
+    foreach ($p in $Object.PSObject.Properties) {
+        if ($Allowed -notcontains $p.Name) {
+            [void]$Errors.Add("${Context}: clave desconocida '$($p.Name)'.")
+        }
+    }
 }
 
 function Test-ClickUpProfileShape {
@@ -255,6 +364,31 @@ function Test-ClickUpProfileShape {
         if (-not (Get-Prop $proyecto 'area' '')) { [void]$errors.Add("Proyecto '$slug': falta area.") }
     }
 
+    # Claves desconocidas. El esquema las prohíbe y esto las detecta sin dependencias.
+    Add-ClickUpUnknownKeyErrors -Object $Profile -Context 'perfil' -Errors $errors -Allowed @(
+        'schema_version', 'empresa', 'workspaces', 'canales', 'areas', 'proyectos', 'propuestas', 'time', 'docs', 'sensitive'
+    )
+    Add-ClickUpUnknownKeyErrors -Object (Get-Prop $Profile 'empresa') -Context 'empresa' -Errors $errors -Allowed @('team_id', 'nombre')
+    Add-ClickUpUnknownKeyErrors -Object (Get-Prop $Profile 'workspaces') -Context 'workspaces' -Errors $errors -Allowed @('principal', 'habilitados')
+    Add-ClickUpUnknownKeyErrors -Object (Get-Prop $Profile 'canales') -Context 'canales' -Errors $errors -Allowed @('mcp', 'api')
+    Add-ClickUpUnknownKeyErrors -Object (Get-Prop $Profile 'propuestas') -Context 'propuestas' -Errors $errors -Allowed @('list_id')
+    Add-ClickUpUnknownKeyErrors -Object (Get-Prop $Profile 'time') -Context 'time' -Errors $errors -Allowed @('min_segundos', 'fases')
+
+    foreach ($area in $areas) {
+        Add-ClickUpUnknownKeyErrors -Object $area -Context ("área '{0}'" -f (Get-Prop $area 'id' '')) -Errors $errors -Allowed @(
+            'id', 'nombre', 'alcance', 'uso', 'space_id', 'folder_ids', 'list_ids', 'estados', 'campos', 'responsable_default'
+        )
+    }
+    foreach ($proyecto in @(Get-Prop $Profile 'proyectos' @())) {
+        Add-ClickUpUnknownKeyErrors -Object $proyecto -Context ("proyecto '{0}'" -f (Get-Prop $proyecto 'slug' '')) -Errors $errors -Allowed @('slug', 'root', 'area', 'skill', 'list_ids')
+    }
+    foreach ($doc in @(Get-Prop $Profile 'docs' @())) {
+        Add-ClickUpUnknownKeyErrors -Object $doc -Context ("documento '{0}'" -f (Get-Prop $doc 'id' '')) -Errors $errors -Allowed @('id', 'nombre', 'uso')
+    }
+    foreach ($zone in @(Get-Prop $Profile 'sensitive' @())) {
+        Add-ClickUpUnknownKeyErrors -Object $zone -Context ("zona '{0}'" -f (Get-Prop $zone 'id' '')) -Errors $errors -Allowed @('id', 'doc_id', 'tipo', 'clase', 'nombre')
+    }
+
     return , $errors
 }
 
@@ -314,19 +448,24 @@ function Assert-ClickUpWriteAllowed {
         Puerta de escritura. Lanza excepción si no corresponde.
     #>
     param(
-        [Parameter(Mandatory = $true)][string]$ListId,
+        [string]$ListId,
+        [string]$TargetId,
+        [ValidateSet('list', 'doc')][string]$TargetType = 'list',
         [Parameter(Mandatory = $true)]
         [ValidateSet('crear', 'actualizar', 'cerrar', 'comentar', 'time_tracking', 'documentar', 'archivar', 'eliminar')]
         [string]$Operation,
         [switch]$ConfirmDestructive
     )
 
+    $target = if ($TargetId) { $TargetId } else { $ListId }
+    if (-not $target) { throw 'Falta el destino: usá -TargetId (o -ListId para listas).' }
+
     if (-not (Test-ClickUpSetupComplete)) {
         throw 'La configuración no está completa. Solo se permite la entrevista de configuración.'
     }
 
-    if (Test-ClickUpSensitiveTarget -Id $ListId) {
-        throw "El destino $ListId está declarado como zona restringida. No se escribe ni se modifica."
+    if (Test-ClickUpSensitiveTarget -Id $target) {
+        throw "El destino $target está declarado como zona restringida. No se escribe ni se modifica."
     }
 
     if ($Operation -in @('archivar', 'eliminar') -and -not $ConfirmDestructive) {
@@ -338,7 +477,9 @@ function Assert-ClickUpWriteAllowed {
     $found = $false
 
     foreach ($g in @(Get-Prop $doc 'grants' @())) {
-        if ((Get-Prop $g 'list_id' '') -ne $ListId) { continue }
+        $grantTarget = Get-ClickUpGrantTarget -Grant $g
+        if ($grantTarget.id -ne $target) { continue }
+        if ($grantTarget.type -ne $TargetType) { continue }
         if ((Get-Prop $g 'estado' '') -ne 'vigente') { continue }
 
         $vence = Get-Prop $g 'vigencia'
@@ -359,13 +500,15 @@ function Assert-ClickUpWriteAllowed {
     }
 
     if (-not $found) {
-        throw "Sin permiso para '$Operation' sobre la lista $ListId. Pedí autorización y registrala con Add-ClickUpGrant."
+        throw "Sin permiso para '$Operation' sobre $TargetType $target. Pedí autorización y registrala con Add-ClickUpGrant."
     }
 }
 
 function Add-ClickUpGrant {
     param(
-        [Parameter(Mandatory = $true)][string]$ListId,
+        [string]$ListId,
+        [string]$TargetId,
+        [ValidateSet('list', 'doc')][string]$TargetType = 'list',
         [Parameter(Mandatory = $true)][string[]]$Operations,
         [ValidateSet('propia', 'ajena')][string]$Scope = 'propia',
         [string]$Motive = '',
@@ -373,17 +516,22 @@ function Add-ClickUpGrant {
         [string]$GrantedBy = ''
     )
 
+    $target = if ($TargetId) { $TargetId } else { $ListId }
+    if (-not $target) { throw 'Falta el destino: usá -TargetId (o -ListId para listas).' }
+
     $doc = Get-ClickUpGrantsDocument
     $grants = New-Object System.Collections.ArrayList
     foreach ($g in @(Get-Prop $doc 'grants' @())) { [void]$grants.Add($g) }
 
-    if (Test-ClickUpSensitiveTarget -Id $ListId) {
-        throw "No se puede otorgar un permiso sobre ${ListId}: está declarado como zona restringida."
+    if (Test-ClickUpSensitiveTarget -Id $target) {
+        throw "No se puede otorgar un permiso sobre ${target}: está declarado como zona restringida."
     }
 
     $existing = $null
     foreach ($g in $grants) {
-        if ((Get-Prop $g 'list_id' '') -eq $ListId -and
+        $grantTarget = Get-ClickUpGrantTarget -Grant $g
+        if ($grantTarget.id -eq $target -and
+            $grantTarget.type -eq $TargetType -and
             (Get-Prop $g 'alcance' '') -eq $Scope -and
             (Get-Prop $g 'estado' '') -eq 'vigente') {
             $existing = $g
@@ -400,7 +548,8 @@ function Add-ClickUpGrant {
     else {
         $grant = [ordered]@{
             id           = [guid]::NewGuid().ToString()
-            list_id      = $ListId
+            target_id    = $target
+            target_type  = $TargetType
             alcance      = $Scope
             operaciones  = @($Operations | Select-Object -Unique)
             otorgado_por = $GrantedBy
@@ -409,10 +558,11 @@ function Add-ClickUpGrant {
             vigencia     = $Expires
             estado       = 'vigente'
         }
+        if ($TargetType -eq 'list') { $grant['list_id'] = $target }
         [void]$grants.Add([pscustomobject]$grant)
     }
 
-    $out = [ordered]@{ schema_version = 1; grants = @($grants) }
+    $out = [ordered]@{ schema_version = 2; grants = @($grants) }
     Write-ClickUpJson -Path (Get-ClickUpConfigPath 'grants.json') -Object $out
 }
 
@@ -430,6 +580,6 @@ function Revoke-ClickUpGrant {
     }
     if (-not $found) { throw "No existe el permiso $Id." }
 
-    $out = [ordered]@{ schema_version = 1; grants = @($grants) }
+    $out = [ordered]@{ schema_version = 2; grants = @($grants) }
     Write-ClickUpJson -Path (Get-ClickUpConfigPath 'grants.json') -Object $out
 }

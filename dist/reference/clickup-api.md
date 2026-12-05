@@ -82,6 +82,8 @@ El payload necesita declararlo:
 
 `GET team/{id}/space` puede devolver una lista vacía aunque el usuario acceda a listas y carpetas. Resolver la jerarquía desde una lista o carpeta conocida hacia arriba.
 
+**Carpeta sin listas.** `GET folder/{id}` puede devolver `lists: []` aunque la carpeta tenga listas. No asumir que está vacía. Último recurso: leer tareas del workspace (`GET team/{team_id}/task`) y agrupar por `list.id`. Es un camino de descubrimiento, no el normal: preferir siempre resolver desde una lista conocida.
+
 ### `GET list` no devuelve los campos personalizados
 
 `GET list/{id}` trae estados pero no campos. Los campos, incluidos los heredados de carpeta, se leen con `GET list/{id}/field`. Los campos a nivel space pueden devolver 401 aunque la lista sea accesible: en ese caso se usa el endpoint de la lista.

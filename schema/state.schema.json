@@ -13,10 +13,19 @@
       "properties": {
         "paso": {
           "type": "string",
-          "enum": ["no_iniciado", "mcp_ok", "lectura_ok", "rol", "areas", "proyectos", "completo"]
+          "enum": ["no_iniciado", "mcp_ok", "api_ok", "lectura_ok", "rol", "areas", "sensibles", "proyectos", "permisos", "completo"]
         },
         "completo": { "type": "boolean" },
-        "fecha": { "type": ["string", "null"] }
+        "fecha": { "type": ["string", "null"] },
+        "entrevista_version": { "type": "integer", "minimum": 1 },
+        "pasos_completados": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["entorno", "mcp", "api", "lectura", "rol", "areas", "sensibles", "proyectos", "permisos", "cierre"]
+          },
+          "uniqueItems": true
+        }
       }
     },
     "motor": {

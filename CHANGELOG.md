@@ -4,6 +4,29 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Versionado se
 
 Tipos de cambio: `motor`, `regla`, `esquema`, `seguridad`, `script`, `docs`.
 
+## [1.4.0] - 2026-12-05
+
+### esquema
+- Permisos v2: `target_id` + `target_type` (`list` | `doc`). `list_id` queda obsoleto y se conserva por compatibilidad.
+- Estado: `entrevista_version` y `pasos_completados`.
+
+### motor
+- La entrevista reanuda por pasos completados, no por un puntero único. Un paso nuevo se ejecuta en el próximo arranque.
+- La identidad se guarda en la evidencia, no en el perfil.
+- `documentar` se otorga sobre el documento, no sobre listas.
+- Resumen antes del cierre y preguntas abiertas para identificadores.
+- Evidencia obligatoria sin token; opcional con token.
+
+### script
+- `Add-ClickUpGrant` y `Assert-ClickUpWriteAllowed` aceptan `-TargetId` y `-TargetType`.
+- Migración automática de permisos v1 y de estado anterior.
+- El validador rechaza claves desconocidas.
+- `doctor` detecta permisos sobre zonas restringidas por destino y permisos `documentar` sobre documentos no declarados.
+
+### docs
+- `SKILL.md` alineado con `GRD-07`: varios skills, gana la extensión; no se pregunta.
+- Referencia: carpeta que devuelve listas vacías y camino de descubrimiento.
+
 ## [1.3.2] - 2026-12-05
 
 ### regla

@@ -142,6 +142,14 @@ try {
         Assert-True ($errors.Count -gt 0) 'debería rechazarse'
     }
 
+    Test-Case 'un perfil con clave desconocida se rechaza' {
+        $demo = Read-JsonFile (Join-Path $repoRoot 'examples\profile.demo.json')
+        $demo | Add-Member -NotePropertyName 'identidad' -NotePropertyValue ([pscustomobject]@{ user = 'x' }) -Force
+        $errors = Test-ClickUpProfileShape -Profile $demo
+        Assert-True ($errors.Count -gt 0) 'debería rechazar la clave desconocida'
+        Assert-True ((($errors -join ' ') -match 'clave desconocida')) 'el mensaje debe nombrar la clave'
+    }
+
     Test-Case 'la URL del cliente respeta v2, v3 y los booleanos' {
         $u1 = Get-ClickUpUri -Path 'task/123'
         Assert-Equal 'https://api.clickup.com/api/v2/task/123' $u1 'base v2'
@@ -269,6 +277,42 @@ try {
         $threw = $false
         try { Assert-ClickUpWriteAllowed -ListId 'LISTA' -Operation 'crear' } catch { $threw = $true }
         Assert-True $threw 'el permiso revocado debería bloquear'
+    }
+
+    Test-Case 'un permiso de documento usa target_type doc' {
+        Add-ClickUpGrant -TargetId 'DOC1' -TargetType 'doc' -Operations @('documentar') -Scope 'propia' -Motive 'test' -GrantedBy 'test'
+        Assert-ClickUpWriteAllowed -TargetId 'DOC1' -TargetType 'doc' -Operation 'documentar'
+
+        $threw = $false
+        try { Assert-ClickUpWriteAllowed -TargetId 'DOC1' -TargetType 'list' -Operation 'documentar' } catch { $threw = $true }
+        Assert-True $threw 'no debe valer para una lista'
+    }
+
+    Test-Case 'los permisos v1 se migran a v2' {
+        $path = Join-Path $tempRoot 'grants-v1.json'
+        $v1 = '{"schema_version":1,"grants":[{"id":"g1","list_id":"L1","alcance":"propia","operaciones":["crear"],"otorgado_por":"t","fecha":"2026-01-01","motivo":"","vigencia":null,"estado":"vigente"}]}'
+        $utf8 = New-Object System.Text.UTF8Encoding($false)
+        [System.IO.File]::WriteAllText($path, $v1, $utf8)
+
+        Update-ClickUpGrantsSchema -Path $path | Out-Null
+        $doc = Read-JsonFile $path
+        Assert-Equal 2 $doc.schema_version 'schema_version'
+        Assert-Equal 'L1' $doc.grants[0].target_id 'target_id'
+        Assert-Equal 'list' $doc.grants[0].target_type 'target_type'
+        Assert-Equal 'L1' $doc.grants[0].list_id 'list_id conservado'
+    }
+
+    Test-Case 'un estado en proyectos re-ejecuta los pasos nuevos' {
+        $path = Join-Path $tempRoot 'state-v1.json'
+        $v1 = '{"setup":{"paso":"proyectos","completo":false,"fecha":null},"motor":{"version":"1.2.0","perfil_esquema":1},"reglas":{"aceptadas":[],"version_manifiesto":""}}'
+        $utf8 = New-Object System.Text.UTF8Encoding($false)
+        [System.IO.File]::WriteAllText($path, $v1, $utf8)
+
+        Update-ClickUpStateSchema -Path $path | Out-Null
+        $doc = Read-JsonFile $path
+        Assert-Equal 2 $doc.setup.entrevista_version 'entrevista_version'
+        Assert-True ($doc.setup.pasos_completados -contains 'proyectos') 'proyectos debe estar completo'
+        Assert-True ($doc.setup.pasos_completados -notcontains 'sensibles') 'sensibles debe quedar pendiente'
     }
 
     Write-Host ''

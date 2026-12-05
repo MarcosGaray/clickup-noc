@@ -151,6 +151,11 @@ if (Test-Path -LiteralPath $profilePath) {
     }
 }
 
+# --- Migración de permisos y estado ---
+
+$grantsMigrated = Update-ClickUpGrantsSchema
+$stateMigrated = Update-ClickUpStateSchema
+
 # --- Reglas ---
 
 $rulesNewPath = Join-Path $TargetDir 'rules-manifest.json'
@@ -217,6 +222,8 @@ if (-not $Quiet) {
     else {
         Write-Host 'Perfil: sin cambios.'
     }
+    if ($grantsMigrated) { Write-Host 'Permisos migrados a v2 (target_id + target_type).' }
+    if ($stateMigrated) { Write-Host 'Estado migrado (entrevista_version + pasos_completados).' }
     if ($rulesChanged) {
         Write-Host 'Reglas nuevas o modificadas: requieren aceptación antes de escribir.' -ForegroundColor Yellow
     }

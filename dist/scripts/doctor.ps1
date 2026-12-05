@@ -207,9 +207,9 @@ else {
 
     $contradictions = @()
     foreach ($grant in $activeGrants) {
-        $target = [string](Get-Prop $grant 'list_id' '')
-        if ($target -and $sensitiveIds.ContainsKey($target)) {
-            $contradictions += "permiso vigente sobre $target"
+        $grantTarget = Get-ClickUpGrantTarget -Grant $grant
+        if ($grantTarget.id -and $sensitiveIds.ContainsKey($grantTarget.id)) {
+            $contradictions += "permiso vigente sobre $($grantTarget.id)"
         }
     }
 
@@ -302,6 +302,22 @@ if ($docs.Count -eq 0) {
 }
 else {
     Add-Check 'Documentación' 'OK' ("{0} documentos declarados" -f $docs.Count)
+
+    $docIds = @($docs | ForEach-Object { [string](Get-Prop $_ 'id' '') })
+    $docOnList = @()
+    foreach ($grant in $activeGrants) {
+        $grantTarget = Get-ClickUpGrantTarget -Grant $grant
+        if ($grantTarget.type -eq 'doc' -and ($docIds -notcontains $grantTarget.id)) {
+            Add-Check 'Documentación' 'WARN' "Permiso documentar sobre $($grantTarget.id), que no está declarado."
+        }
+        $ops = @(Get-Prop $grant 'operaciones' @())
+        if ($grantTarget.type -eq 'list' -and ($ops -contains 'documentar')) {
+            $docOnList += $grantTarget.id
+        }
+    }
+    if ($docOnList.Count -gt 0) {
+        Add-Check 'Documentación' 'WARN' ("{0} permisos 'documentar' sobre listas. Deben otorgarse sobre el documento." -f $docOnList.Count)
+    }
 }
 
 foreach ($zone in $sensitive) {

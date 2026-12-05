@@ -4,7 +4,8 @@ Cuando no hay token de API, el agente verifica con MCP y **registra lo verificad
 
 ## Cuándo se genera
 
-- Al cerrar la entrevista de configuración (paso 7).
+- Al cerrar la entrevista de configuración, **obligatoria si no hay token**.
+- Con token es opcional: sirve como rastro de auditoría y para detectar deriva.
 - Cuando el diagnóstico avisa que la evidencia tiene más de 30 días.
 - Cuando cambian áreas, listas, estados, campos o documentos.
 

@@ -1,15 +1,40 @@
 # Entrevista de configuración
 
-Se ejecuta la primera vez y cada vez que `state.completo` sea `false`. Es la **única** acción permitida hasta terminar.
+Se ejecuta la primera vez y cada vez que `state.setup.completo` sea `false`. Es la **única** acción permitida hasta terminar.
 
 ## Reglas de la entrevista
 
 1. **Un paso por vez.** No se avanza sin verificación del paso actual.
-2. **Se guarda después de cada paso** en `state.json`. Si se interrumpe, se retoma desde el último paso confirmado.
+2. **Se guarda después de cada paso** en `state.json`, agregando su id a `setup.pasos_completados`.
 3. **No se escribe nada en ClickUp** durante la entrevista, salvo la lectura de prueba del paso 2.
 4. **No se piden credenciales en el chat.** Se pide la ruta del archivo.
 5. **Si un paso falla, no se saltea.** Se explica el motivo y se detiene.
 6. **Nunca se propone modificar el motor** para destrabar un paso. Se informa y se pide soporte.
+7. **Preguntas abiertas para identificadores.** Cuando la respuesta esperada es un id, una ruta o un nombre exacto, preguntar en texto libre. No ofrecer opciones cerradas que obliguen a un turno extra.
+
+## Estado y reanudación
+
+No se usa un puntero único. Se usa una lista de pasos completados:
+
+```json
+"setup": {
+  "entrevista_version": 2,
+  "pasos_completados": ["entorno", "mcp", "api", "lectura", "rol", "areas"],
+  "paso": "areas",
+  "completo": false,
+  "fecha": null
+}
+```
+
+Orden canónico:
+
+```
+entorno → mcp → api → lectura → rol → areas → sensibles → proyectos → permisos → cierre
+```
+
+El siguiente paso es **el primero de la lista que no esté en `pasos_completados`**. Así, si una versión nueva agrega un paso, se ejecuta en el próximo arranque aunque el resto esté completo. Nunca se saltea en silencio.
+
+Al cerrar cada paso: agregar su id a `pasos_completados` y actualizar `paso` con el id recién completado.
 
 ## Paso 0 · Entorno
 
@@ -22,11 +47,7 @@ Detectar y confirmar, en una sola respuesta:
 
 Reconfigurar **no borra permisos**. Los permisos se revocan explícitamente.
 
-Al confirmar:
-
-```json
-{ "setup": { "paso": "no_iniciado", "completo": false, "fecha": null } }
-```
+Al confirmar: `entorno`.
 
 ## Paso 1 · Conectar el MCP
 
@@ -43,7 +64,13 @@ Después:
 3. Confirmar con el usuario que esa identidad es la correcta.
 4. Si la zona horaria no es la esperada, **detenerse**. Todas las fechas dependen de ella.
 
-Al confirmar: `setup.paso = "mcp_ok"`, y guardar usuario, workspace y zona en el perfil.
+Al confirmar:
+
+- `empresa.team_id` y `empresa.nombre` en el perfil.
+- `workspaces.principal` y `workspaces.habilitados` en el perfil.
+- Usuario, email y zona horaria en la **evidencia**, no en el perfil. El perfil no tiene campos de identidad.
+
+Paso completado: `mcp`.
 
 ## Paso 1.5 · Canal API (opcional)
 
@@ -59,13 +86,11 @@ Si acepta:
 4. Verificar que devuelve el mismo usuario que el MCP. Si no coincide, detenerse.
 5. `canales.api = true`.
 
-Si rechaza:
-
-1. `canales.api = false`.
-2. Registrar en el perfil que el canal es solo MCP.
-3. Continuar.
+Si rechaza: `canales.api = false`.
 
 El token se puede configurar después; no bloquea la entrevista.
+
+Paso completado: `api`.
 
 ## Paso 2 · Lectura de prueba
 
@@ -79,7 +104,7 @@ Ejecutar la lectura y devolver **tres datos concretos**: nombre del elemento, ub
 
 Si la lectura falla: no se avanza. Se informa el error exacto.
 
-Al confirmar: `setup.paso = "lectura_ok"`.
+Paso completado: `lectura`.
 
 ## Paso 3 · Rol
 
@@ -92,7 +117,7 @@ Pregunta única:
 
 Nunca se asume por el directorio, por el correo ni por el nombre del equipo.
 
-Al confirmar: `setup.paso = "rol"`.
+Paso completado: `rol`.
 
 ## Paso 4 · Áreas de trabajo
 
@@ -103,6 +128,8 @@ Objetivo: declarar qué áreas son propias y cuáles ajenas.
 3. Confirmar el nombre visible de cada una.
 4. Marcar `alcance: propia` o `ajena` y `uso: trabajo` o `uso: solicitudes`.
 5. Para cada área propia, resolver estados y campos desde la lista real.
+
+**Carpeta sin listas.** Si `GET folder` devuelve la carpeta sin listas, no asumir que está vacía. Último recurso: leer tareas del workspace y agrupar por `list.id`. Documentado en `reference/clickup-api.md`.
 
 **Documentación.** Preguntar aparte:
 
@@ -115,7 +142,7 @@ Si responde que sí:
 
 Prohibido inventar un área, una lista, un documento o un estado. Si no se puede leer, no se declara.
 
-Al confirmar: `setup.paso = "areas"`.
+Paso completado: `areas`.
 
 ## Paso 4.5 · Zonas restringidas
 
@@ -139,7 +166,7 @@ Reglas que se explican al usuario en este paso:
 
 Si responde que no, dejar `sensitive: []` y continuar.
 
-Al confirmar: `setup.paso = "sensibles"`.
+Paso completado: `sensibles`.
 
 ## Paso 5 · Proyectos
 
@@ -165,47 +192,56 @@ Los directorios son de la máquina. No se sincronizan, no se publican, no se com
 
 Si un directorio no existe, se advierte: el proyecto queda registrado pero el diagnóstico lo marcará hasta que el repo esté clonado.
 
-Al confirmar: `setup.paso = "proyectos"`.
+Paso completado: `proyectos`.
 
 ## Paso 6 · Permisos iniciales
 
 Preguntar, uno por uno, qué quiere habilitar. Nunca otorgar por defecto.
 
-| Operación | Pregunta |
-|---|---|
-| `crear` | ¿Querés que pueda crear tareas en `<lista>`? |
-| `actualizar` | ¿Querés que pueda modificar tareas existentes? |
-| `cerrar` | ¿Querés que pueda cerrar tareas? |
-| `comentar` | ¿Querés que pueda comentar? (por defecto no) |
-| `time_tracking` | ¿Querés que registre tiempo en tareas de desarrollo? |
-| `documentar` | ¿Querés que pueda crear o actualizar páginas de documentación? |
-| `archivar` | No se ofrece. Se pide en el momento. |
-| `eliminar` | No se ofrece. Se pide en el momento. |
+| Operación | Destino | Pregunta |
+|---|---|---|
+| `crear` | lista | ¿Querés que pueda crear tareas en `<lista>`? |
+| `actualizar` | lista | ¿Querés que pueda modificar tareas existentes? |
+| `cerrar` | lista | ¿Querés que pueda cerrar tareas? |
+| `comentar` | lista | ¿Querés que pueda comentar? (por defecto no) |
+| `time_tracking` | lista | ¿Querés que registre tiempo en tareas de desarrollo? |
+| `documentar` | documento | ¿Querés que pueda crear o actualizar páginas en `<documento>`? |
+| `archivar` | — | No se ofrece. Se pide en el momento. |
+| `eliminar` | — | No se ofrece. Se pide en el momento. |
 
 Cada permiso se registra con fecha, motivo y alcance.
 
+`documentar` se otorga **sobre el documento**, con `target_type: doc`. Si no hay documentos declarados, no se ofrece. Prohibido otorgarlo sobre listas como reemplazo.
+
 **Nunca se otorga un permiso sobre una zona restringida.** Si el usuario lo pide, se explica que está bloqueado por diseño.
+
+Paso completado: `permisos`.
 
 ## Paso 7 · Cierre
 
-1. **Registrar la evidencia MCP.** Escribir `%USERPROFILE%\.config\clickup-noc\evidence\mcp.json` con lo verificado: usuario, zona horaria, workspace, listas con estados y campos, y documentos. Formato en `verify-mcp.md`.
-2. Ejecutar `doctor.ps1`.
-3. Si falla por algo corregible (un id mal copiado, un estado inexistente), corregir **la configuración**, nunca el motor.
-4. Si falla por otra causa, informar y pedir soporte. No se marca completo.
-5. Si pasa, escribir `setup.completo = true`, `setup.paso = "completo"` y la fecha.
-6. Informar en tres líneas: áreas configuradas, permisos otorgados, cómo se revoca un permiso.
-7. Recordar una sola cosa: la skill no va a actuar sin pedido.
+1. **Mostrar un resumen** antes de escribir: áreas con sus listas, documentos, zonas restringidas, proyectos y permisos. Una sola confirmación. Si algo está mal, se corrige y se vuelve a mostrar.
+2. **Evidencia.** Sin token es obligatoria: escribir `%USERPROFILE%\.config\clickup-noc\evidence\mcp.json` con usuario, zona horaria, workspace, listas con estados y campos, y documentos. Con token es opcional y sirve de auditoría. Formato en `verify-mcp.md`.
+3. Ejecutar `doctor.ps1`.
+4. Si falla por algo corregible (un id mal copiado, un estado inexistente), corregir **la configuración**, nunca el motor.
+5. Si falla por otra causa, informar y pedir soporte. No se marca completo.
+6. Si pasa, escribir `setup.completo = true`, `setup.fecha` y agregar `cierre`.
+7. Informar en tres líneas: áreas configuradas, permisos otorgados, cómo se revoca un permiso.
+8. Recordar una sola cosa: la skill no va a actuar sin pedido.
 
-## Reanudación
+## Migración de perfiles anteriores
 
-| Estado guardado | Se retoma en |
+Si `setup.pasos_completados` no existe, derivarlo de `setup.paso`:
+
+| `paso` anterior | `pasos_completados` |
 |---|---|
-| `no_iniciado` | Paso 0 |
-| `mcp_ok` | Paso 1.5 |
-| `api_ok` | Paso 2 |
-| `lectura_ok` | Paso 3 |
-| `rol` | Paso 4 |
-| `areas` | Paso 4.5 |
-| `sensibles` | Paso 5, o paso 6 si no es desarrollador |
-| `proyectos` | Paso 6 |
-| `completo` | Nada: ya está configurada |
+| `no_iniciado` | `[]` |
+| `mcp_ok` | `entorno, mcp` |
+| `api_ok` | `entorno, mcp, api` |
+| `lectura_ok` | `entorno, mcp, api, lectura` |
+| `rol` | `... lectura, rol` |
+| `areas` | `... rol, areas` |
+| `sensibles` | `... areas, sensibles` |
+| `proyectos` | `... sensibles, proyectos` |
+| `completo` | todos |
+
+Con `entrevista_version` menor que la vigente, se re-ejecutan solo los pasos que falten.

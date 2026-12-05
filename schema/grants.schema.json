@@ -6,16 +6,25 @@
   "additionalProperties": false,
   "required": ["schema_version", "grants"],
   "properties": {
-    "schema_version": { "type": "integer", "const": 1 },
+    "schema_version": { "type": "integer", "minimum": 1, "maximum": 2 },
     "grants": {
       "type": "array",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "list_id", "alcance", "operaciones", "otorgado_por", "fecha", "estado"],
+        "required": ["id", "alcance", "operaciones", "otorgado_por", "fecha", "estado"],
+        "anyOf": [
+          { "required": ["target_id"] },
+          { "required": ["list_id"] }
+        ],
         "properties": {
           "id": { "type": "string", "minLength": 1 },
-          "list_id": { "type": "string", "minLength": 1 },
+          "target_id": { "type": "string", "minLength": 1 },
+          "target_type": { "type": "string", "enum": ["list", "doc"] },
+          "list_id": {
+            "type": "string",
+            "description": "Obsoleto desde v2. Usar target_id con target_type=list."
+          },
           "alcance": { "type": "string", "enum": ["propia", "ajena"] },
           "operaciones": {
             "type": "array",

@@ -1,9 +1,9 @@
 {
-    "version":  "1.3.2",
-    "generated":  "2026-12-05T08:36:10.0954962-03:00",
+    "version":  "1.4.0",
+    "generated":  "2026-12-05T09:10:42.8713066-03:00",
     "files":  {
                   "areas/_template.md":  "853eae289fea21e7fc5f5768a5c661f8709d7390b6b01734c5dbb0797ff06ab1",
-                  "reference/clickup-api.md":  "87bfcd56b698e34788db934528463ddf96fef7e20a22031263082b8268afd8da",
+                  "reference/clickup-api.md":  "783d16b3ab3c7fd97db62a34fc3c2187fe688ba625846c50fea7c3da4617d17c",
                   "rules/00-principles.md":  "9c03c36bb4304d567b9f096b7593aea8df7869e00884065fc8fb1e47eaf2a99e",
                   "rules/01-auth-mcp.md":  "4cc1c8b300ef2c15e94c49983cd55d988612683b286226131f12af9628d699be",
                   "rules/02-auth-api.md":  "166b529c97381b52df76ba5860af14b197157d5300e70ef36f3486e7ba13326e",
@@ -17,17 +17,17 @@
                   "rules/10-docs.md":  "32912df981d86f093272552b3e8287b1c05c462748c9cb92d17f15763ed2e74c",
                   "rules-manifest.json":  "bb1ef2b56b1fa5bdf93ead50526233e48a03cccedf6ec58f3aff2e431e010a47",
                   "scripts/ClickUpApi.ps1":  "4609d7ab2203ce927c2eedc81a3c978d8a1387cd117c45ec4b7ead817274e6a1",
-                  "scripts/ClickUpConfig.ps1":  "fd2f0905e6edb6edb35d83b443513d9d15325912a5c85012ac711b893cb32279",
+                  "scripts/ClickUpConfig.ps1":  "9feec64ba0142d7da2a81a5e3f39366b9226e92a472d889cac2e7895c280942f",
                   "scripts/ClickUpTime.ps1":  "db38c1e5ce5e72d6cf3a64cb03c2ec8fa795396fd68a82a7551d69f8d9a1e84b",
-                  "scripts/doctor.ps1":  "04737cb86da5e0b494350eb25ebf707d50d20d4efa1072d7aee520be7976f205",
-                  "SKILL.md":  "9a155b972766966ab06473847711ef5c3694eb1c0612ab06d96bedf0ddebe833",
+                  "scripts/doctor.ps1":  "591f894b0e5c91ee5ace7a8e8c231db1493f985da6c86d1e0e2d0e25884f08c9",
+                  "SKILL.md":  "092d2601f96516818c557f2674f614b5ebe69e6f4082fce37cfef61e72ac93ec",
                   "workflows/audit.md":  "f29e1fa1a19d4b5d1ac5d3b6b7eab07b44ffc310e100930f6bf8f06a0f201f91",
                   "workflows/close-task.md":  "49ff01189d15034ffa7dc9751f907d080b4ac3fbde5cd4e38e6224da9d3599f9",
                   "workflows/create-task.md":  "d91d9fde44c0e0f97f206acbcc0d16de348e6706986fd0e86014c7dbad5fe66f",
                   "workflows/propose-change.md":  "ba1d9a30bf70455305acbc0b1c39ef4c79c01dda6c2d2463f0a642590698cdad",
-                  "workflows/setup-interview.md":  "3f01b456a2ce2988e17b1b57aaf5d8a082d1a269329b45ba2a6cf7493a424f07",
+                  "workflows/setup-interview.md":  "171f840c18d199d465589cd6b2da00a0073a6b83ff6f34fcbae3d434b67d86e9",
                   "workflows/track-time.md":  "68974567409d723087a978fe58df4b06c04f2b4bf82bd5b0c49205d7cd0df821",
                   "workflows/update-engine.md":  "4464c050b4bfbb10ca209b8a216e4db1b9b8ff61cc9dfa20c5158a2ad706488b",
-                  "workflows/verify-mcp.md":  "fe0878b6bf6fecb4ab5235a9780dc89829096ee5fa41ca37ff28cdfb3baa6414"
+                  "workflows/verify-mcp.md":  "8dab4790dbf889555e1eda65f73608d204c54a66a081d7a40f71b5c119928186"
               }
 }
