@@ -4,19 +4,20 @@
     Actualiza el motor de clickup-noc sin tocar la configuración.
 
 .DESCRIPTION
+    Sin -TargetDir actualiza todas las instalaciones registradas en
+    state.instalaciones. Con -TargetDir actualiza solo esa.
+
+    Por cada destino:
     1. Compara los archivos instalados contra el manifiesto anterior.
-    2. Respalda en _conflicts/ los archivos editados a mano.
+    2. Respalda en _conflicts/ los editados a mano.
     3. Borra los archivos que ya no existen en la versión nueva.
     4. Copia los nuevos.
-    5. Migra el perfil de forma aditiva.
-    6. Avisa si hay reglas nuevas que requieren aceptación.
-    7. Ejecuta el diagnóstico.
 
-    La configuración nunca se lee para escribir, salvo la migración aditiva.
+    Después, una sola vez: migra configuración, compara reglas y diagnostica.
 #>
 
 param(
-    [string]$TargetDir = (Join-Path $env:USERPROFILE '.config\opencode\skill\clickup-noc'),
+    [string]$TargetDir,
     [string]$SourceDir,
     [switch]$SkipDoctor,
     [switch]$Quiet
@@ -51,72 +52,92 @@ function ConvertTo-FileMap {
     return $map
 }
 
-# --- Verificaciones previas ---
+# --- Manifiesto nuevo ---
 
 $newManifestPath = Join-Path $SourceDir 'MANIFEST.json'
 if (-not (Test-Path -LiteralPath $newManifestPath)) {
     throw "Falta el manifiesto nuevo en $SourceDir. Ejecutá scripts\build-manifest.ps1."
 }
 
-$oldManifestPath = Join-Path $TargetDir 'MANIFEST.json'
-if (-not (Test-Path -LiteralPath $oldManifestPath)) {
-    throw "No hay instalación en $TargetDir. Usá scripts\install.ps1."
-}
-
-$oldManifest = Read-JsonFile $oldManifestPath
 $newManifest = Read-JsonFile $newManifestPath
-
-$oldMap = ConvertTo-FileMap $oldManifest
 $newMap = ConvertTo-FileMap $newManifest
-
-$oldVersion = [string]$oldManifest.version
 $newVersion = [string]$newManifest.version
 
-if (-not $Quiet) {
-    Write-Host ("Actualizando {0} -> {1}" -f $oldVersion, $newVersion)
+. (Join-Path $SourceDir 'scripts\ClickUpConfig.ps1')
+$configRoot = New-ClickUpConfig
+$defaultTarget = Join-Path $env:USERPROFILE '.config\opencode\skill\clickup-noc'
+
+# --- Destinos ---
+
+if ($TargetDir) {
+    $targets = @($TargetDir)
+}
+else {
+    $registered = @(Get-ClickUpInstallations | ForEach-Object { [string](Get-Prop $_ 'target_dir' '') } | Where-Object { $_ })
+    if ($registered.Count -gt 0) { $targets = $registered }
+    else { $targets = @($defaultTarget) }
 }
 
-# --- Respaldo de archivos editados a mano ---
-
-. (Join-Path $SourceDir 'scripts\ClickUpConfig.ps1')
-$configRoot = Get-ClickUpConfigRoot
 $conflictRoot = Join-Path $configRoot '_conflicts'
 if (-not (Test-Path -LiteralPath $conflictRoot)) {
     New-Item -ItemType Directory -Path $conflictRoot -Force | Out-Null
 }
 
 $stamp = (Get-Date).ToString('yyyyMMdd-HHmmss')
-$conflicts = New-Object System.Collections.ArrayList
+$upgraded = 0
+$totalConflicts = New-Object System.Collections.ArrayList
+$totalRemoved = New-Object System.Collections.ArrayList
 
-foreach ($rel in $oldMap.Keys) {
-    $path = Join-Path $TargetDir ($rel -replace '/', '\')
-    if (-not (Test-Path -LiteralPath $path)) { continue }
-    $actual = Get-FileHashLower $path
-    if ($actual -ne $oldMap[$rel]) {
-        $safeName = ($rel -replace '/', '__')
-        $backup = Join-Path $conflictRoot ("{0}.{1}.bak" -f $safeName, $stamp)
-        Copy-Item -LiteralPath $path -Destination $backup -Force
-        [void]$conflicts.Add($rel)
+foreach ($target in $targets) {
+    $normalized = [System.IO.Path]::GetFullPath($target).TrimEnd('\')
+    $oldManifestPath = Join-Path $normalized 'MANIFEST.json'
+
+    if (-not (Test-Path -LiteralPath $oldManifestPath)) {
+        if (-not $Quiet) { Write-Warning "Sin instalación en $normalized. Se omite." }
+        continue
+    }
+
+    $oldManifest = Read-JsonFile $oldManifestPath
+    $oldMap = ConvertTo-FileMap $oldManifest
+    $oldVersion = [string]$oldManifest.version
+    $leaf = Split-Path -Leaf $normalized
+
+    foreach ($rel in $oldMap.Keys) {
+        $path = Join-Path $normalized ($rel -replace '/', '\')
+        if (-not (Test-Path -LiteralPath $path)) { continue }
+        if ((Get-FileHashLower $path) -ne $oldMap[$rel]) {
+            $safeName = ($rel -replace '/', '__')
+            $backup = Join-Path $conflictRoot ("{0}.{1}.{2}.bak" -f $leaf, $safeName, $stamp)
+            Copy-Item -LiteralPath $path -Destination $backup -Force
+            [void]$totalConflicts.Add("$leaf/$rel")
+        }
+    }
+
+    foreach ($rel in $oldMap.Keys) {
+        if ($newMap.ContainsKey($rel)) { continue }
+        $path = Join-Path $normalized ($rel -replace '/', '\')
+        if (Test-Path -LiteralPath $path) {
+            Remove-Item -LiteralPath $path -Force
+            [void]$totalRemoved.Add("$leaf/$rel")
+        }
+    }
+
+    Copy-Item -Path (Join-Path $SourceDir '*') -Destination $normalized -Recurse -Force
+    $upgraded++
+
+    if (-not $Quiet) {
+        Write-Host ("{0}: {1} -> {2}" -f $leaf, $oldVersion, $newVersion)
     }
 }
 
-# --- Eliminar archivos que ya no existen ---
-
-$removed = New-Object System.Collections.ArrayList
-foreach ($rel in $oldMap.Keys) {
-    if ($newMap.ContainsKey($rel)) { continue }
-    $path = Join-Path $TargetDir ($rel -replace '/', '\')
-    if (Test-Path -LiteralPath $path) {
-        Remove-Item -LiteralPath $path -Force
-        [void]$removed.Add($rel)
-    }
+if ($upgraded -eq 0) {
+    throw 'No se actualizó ninguna instalación. Verificá las rutas registradas.'
 }
 
-# --- Copiar el motor nuevo ---
+# --- Migración de configuración (una sola vez) ---
 
-Copy-Item -Path (Join-Path $SourceDir '*') -Destination $TargetDir -Recurse -Force
-
-# --- Migración aditiva del perfil ---
+$grantsMigrated = Update-ClickUpGrantsSchema
+$stateMigrated = Update-ClickUpStateSchema
 
 $profilePath = Join-Path $configRoot 'profile.json'
 $migrated = @()
@@ -151,19 +172,38 @@ if (Test-Path -LiteralPath $profilePath) {
     }
 }
 
-# --- Migración de permisos y estado ---
+# --- Estado del motor y registro de destinos ---
 
-$grantsMigrated = Update-ClickUpGrantsSchema
-$stateMigrated = Update-ClickUpStateSchema
+$statePath = Join-Path $configRoot 'state.json'
+$state = Read-JsonFile $statePath
+if ($null -ne $state) {
+    $motor = $state.PSObject.Properties['motor']
+    if ($null -ne $motor) {
+        $motor.Value.version = $newVersion
+        $utf8 = New-Object System.Text.UTF8Encoding($false)
+        $tmp = "$statePath.tmp"
+        [System.IO.File]::WriteAllText($tmp, ($state | ConvertTo-Json -Depth 12), $utf8)
+        Move-Item -LiteralPath $tmp -Destination $statePath -Force
+    }
+}
+
+foreach ($target in $targets) {
+    $normalized = [System.IO.Path]::GetFullPath($target).TrimEnd('\')
+    if (-not (Test-Path -LiteralPath (Join-Path $normalized 'MANIFEST.json'))) { continue }
+    if ($normalized -eq [System.IO.Path]::GetFullPath($defaultTarget).TrimEnd('\')) {
+        Set-ClickUpInstallation -AgentName 'opencode' -TargetDir $normalized -Version $newVersion
+    }
+    else {
+        Set-ClickUpInstallation -TargetDir $normalized -Version $newVersion
+    }
+}
 
 # --- Reglas ---
 
-$rulesNewPath = Join-Path $TargetDir 'rules-manifest.json'
-$rulesOld = $null
+$rulesNewPath = Join-Path $targets[0] 'rules-manifest.json'
 $rulesNew = $null
 if (Test-Path -LiteralPath $rulesNewPath) { $rulesNew = Read-JsonFile $rulesNewPath }
 
-$statePath = Join-Path $configRoot 'state.json'
 $state = Read-JsonFile $statePath
 $acceptedVersion = ''
 if ($null -ne $state) {
@@ -176,28 +216,14 @@ if ($null -ne $state) {
 
 $rulesChanged = $false
 if ($null -ne $rulesNew) {
-    $newRulesVersion = [string]$rulesNew.version
-    if ($acceptedVersion -ne $newRulesVersion) { $rulesChanged = $true }
+    if ($acceptedVersion -ne [string]$rulesNew.version) { $rulesChanged = $true }
 }
 
-# --- Actualizar estado del motor (solo versión) ---
-
-if ($null -ne $state) {
-    $motor = $state.PSObject.Properties['motor']
-    if ($null -ne $motor) {
-        $motor.Value.version = $newVersion
-        $utf8 = New-Object System.Text.UTF8Encoding($false)
-        $tmp = "$statePath.tmp"
-        [System.IO.File]::WriteAllText($tmp, ($state | ConvertTo-Json -Depth 12), $utf8)
-        Move-Item -LiteralPath $tmp -Destination $statePath -Force
-    }
-}
-
-# --- Diagnóstico ---
+# --- Diagnóstico (una sola vez) ---
 
 $doctorCode = 0
 if (-not $SkipDoctor) {
-    $doctor = Join-Path $TargetDir 'scripts\doctor.ps1'
+    $doctor = Join-Path $targets[0] 'scripts\doctor.ps1'
     if (Test-Path -LiteralPath $doctor) {
         $exeName = if ($PSVersionTable.PSEdition -eq 'Core') { 'pwsh.exe' } else { 'powershell.exe' }
         $exe = Join-Path $PSHOME $exeName
@@ -210,11 +236,10 @@ if (-not $SkipDoctor) {
 
 if (-not $Quiet) {
     Write-Host ''
-    Write-Host ("Motor:          {0} -> {1}" -f $oldVersion, $newVersion) -ForegroundColor Green
-    Write-Host ("Archivos nuevos: {0}" -f $newMap.Count)
-    if ($removed.Count -gt 0) { Write-Host ("Archivos retirados: {0}" -f ($removed -join ', ')) }
-    if ($conflicts.Count -gt 0) {
-        Write-Host ("Editados a mano, respaldados en _conflicts: {0}" -f ($conflicts -join ', ')) -ForegroundColor Yellow
+    Write-Host ("Motor:            {0} destinos en {1}" -f $upgraded, $newVersion) -ForegroundColor Green
+    if ($totalRemoved.Count -gt 0) { Write-Host ("Archivos retirados: {0}" -f ($totalRemoved -join ', ')) }
+    if ($totalConflicts.Count -gt 0) {
+        Write-Host ("Editados a mano, respaldados en _conflicts: {0}" -f ($totalConflicts -join ', ')) -ForegroundColor Yellow
     }
     if ($migrated.Count -gt 0) {
         Write-Host ("Perfil migrado (claves agregadas): {0}" -f ($migrated -join ', '))

@@ -349,6 +349,33 @@ catch {
     Add-Check 'Tiempo' 'WARN' $_.Exception.Message
 }
 
+# --- Instalaciones ---
+
+$installations = @()
+if ($null -ne $state) { $installations = @(Get-Prop $state 'instalaciones' @()) }
+if ($installations.Count -gt 1) {
+    $drift = @()
+    foreach ($item in $installations) {
+        $dir = [string](Get-Prop $item 'target_dir' '')
+        if (-not $dir) { continue }
+        $versionFileForTarget = Join-Path $dir 'VERSION'
+        $targetVersion = if (Test-Path -LiteralPath $versionFileForTarget) {
+            [System.IO.File]::ReadAllText($versionFileForTarget, [System.Text.Encoding]::UTF8).Trim()
+        }
+        else { '?' }
+        if ($targetVersion -ne $installedVersion) {
+            $drift += ("{0}={1}" -f (Get-Prop $item 'agente' '?'), $targetVersion)
+        }
+    }
+
+    if ($drift.Count -gt 0) {
+        Add-Check 'Instalaciones' 'WARN' ("Versiones distintas: esta {0}; {1}" -f $installedVersion, ($drift -join ', '))
+    }
+    else {
+        Add-Check 'Instalaciones' 'OK' ("{0} destinos en {1}" -f $installations.Count, $installedVersion)
+    }
+}
+
 # --- Red ---
 
 if ($Offline) {

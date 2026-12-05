@@ -4,6 +4,21 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Versionado se
 
 Tipos de cambio: `motor`, `regla`, `esquema`, `seguridad`, `script`, `docs`.
 
+## [1.5.0] - 2026-12-05
+
+### motor
+- Paso 8 opcional: instalar la misma skill en otros agentes, en bucle y sin límite.
+- Detección de la carpeta global de skills, con verificación de compatibilidad (`SKILL.md`).
+- Si la carpeta no existe, se pide la ruta; no se crea a ciegas.
+
+### esquema
+- `state.instalaciones[]` con agente, ruta y versión.
+
+### script
+- `install.ps1 -AgentName` registra el destino.
+- `update.ps1` sin argumentos actualiza todas las instalaciones registradas.
+- `doctor` compara versiones entre destinos y avisa si alguna quedó atrás.
+
 ## [1.4.1] - 2026-12-05
 
 ### motor

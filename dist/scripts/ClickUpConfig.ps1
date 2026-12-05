@@ -215,6 +215,56 @@ function Update-ClickUpStateSchema {
     return $changed
 }
 
+function Get-ClickUpInstallations {
+    $state = Get-ClickUpState
+    if ($null -eq $state) { return @() }
+    return @(Get-Prop $state 'instalaciones' @())
+}
+
+function Set-ClickUpInstallation {
+    param(
+        [string]$AgentName = '',
+        [Parameter(Mandatory = $true)][string]$TargetDir,
+        [string]$Version = ''
+    )
+
+    $statePath = Get-ClickUpConfigPath 'state.json'
+    $state = Get-ClickUpState
+    if ($null -eq $state) { return }
+
+    $normalized = [System.IO.Path]::GetFullPath($TargetDir).TrimEnd('\')
+    $list = New-Object System.Collections.ArrayList
+    foreach ($item in @(Get-Prop $state 'instalaciones' @())) { [void]$list.Add($item) }
+
+    $existing = $null
+    foreach ($item in $list) {
+        $dir = [string](Get-Prop $item 'target_dir' '')
+        if (-not $dir) { continue }
+        if ([System.IO.Path]::GetFullPath($dir).TrimEnd('\') -eq $normalized) {
+            $existing = $item
+            break
+        }
+    }
+
+    if ($null -ne $existing) {
+        if ($AgentName) { $existing.agente = $AgentName }
+        $existing.version = $Version
+        $existing.registrado = (Get-Date).ToString('o')
+    }
+    else {
+        $name = if ($AgentName) { $AgentName } else { 'desconocido' }
+        [void]$list.Add([pscustomobject]@{
+                agente     = $name
+                target_dir = $normalized
+                version    = $Version
+                registrado = (Get-Date).ToString('o')
+            })
+    }
+
+    $state | Add-Member -NotePropertyName 'instalaciones' -NotePropertyValue @($list) -Force
+    Write-ClickUpJson -Path $statePath -Object $state
+}
+
 function Test-ClickUpSetupComplete {
     $state = Get-ClickUpState
     if ($null -eq $state) { return $false }

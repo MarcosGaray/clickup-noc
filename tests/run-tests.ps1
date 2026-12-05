@@ -226,6 +226,24 @@ try {
         Assert-True ($conflicts.Count -ge 1) 'no se respaldó el archivo editado'
     }
 
+    Test-Case 'un segundo agente se registra y se actualiza junto con el primero' {
+        $target2 = Join-Path $tempRoot 'skill-claude'
+        $code = Invoke-RepoScript 'scripts\install.ps1' @('-TargetDir', $target2, '-AgentName', 'claude')
+        Assert-Equal 0 $code 'install claude'
+
+        $state = Read-JsonFile (Join-Path $env:CLICKUP_NOC_HOME 'state.json')
+        $installs = @($state.instalaciones)
+        Assert-True ($installs.Count -ge 2) "instalaciones registradas: $($installs.Count)"
+
+        $code = Invoke-RepoScript 'scripts\update.ps1' @('-SourceDir', $source2, '-SkipDoctor', '-Quiet')
+        Assert-Equal 0 $code 'update all'
+
+        foreach ($t in @($target, $target2)) {
+            $v = [System.IO.File]::ReadAllText((Join-Path $t 'VERSION'), [System.Text.Encoding]::UTF8).Trim()
+            Assert-Equal '9.9.9' $v "versión en $t"
+        }
+    }
+
     Write-Host ''
     Write-Host 'Permisos'
 

@@ -240,6 +240,45 @@ Paso completado: `permisos`.
 7. Informar en tres líneas: áreas configuradas, permisos otorgados, cómo se revoca un permiso.
 8. Recordar una sola cosa: la skill no va a actuar sin pedido.
 
+## Paso 8 · Otros agentes (opcional)
+
+Se ejecuta una sola vez, después de marcar `cierre` y antes del mensaje de cierre.
+
+> ¿Usás otro agente además de este? Puedo instalar la misma skill ahí.
+> Comparte tu configuración: no se duplica ni se vuelve a configurar.
+> Podés sumar todos los que quieras.
+
+Por cada agente, en bucle hasta que el usuario diga que no hay más:
+
+1. Preguntar cuál es. Texto libre, sin opciones cerradas.
+2. Intentar encontrar la carpeta global de skills de ese agente:
+   - Probar las candidatas conocidas.
+   - Si existe y contiene subcarpetas con `SKILL.md`, es compatible: proponerla.
+   - Si existe pero no tiene `SKILL.md`, no asumir: preguntar.
+   - Si no existe, no crearla a ciegas: pedir la ruta y confirmar antes de crearla.
+3. Confirmar la ruta antes de escribir.
+4. Verificar que el agente lea `SKILL.md`. Si no, avisar que no es compatible y no instalar.
+5. Instalar: `scripts\install.ps1 -TargetDir <ruta> -AgentName <nombre>`.
+6. Queda registrado en `state.instalaciones`.
+7. Aclarar tres cosas:
+   - El MCP se conecta aparte en ese agente.
+   - El token y el perfil son los mismos.
+   - Hay que reiniciarlo para que descubra la skill.
+8. Preguntar si hay otro más. Repetir.
+
+Candidatas conocidas. Se prueban, nunca se asumen:
+
+| Agente | Candidata |
+|---|---|
+| opencode | `%USERPROFILE%\.config\opencode\skill` |
+| Claude Code | `%USERPROFILE%\.claude\skills` |
+| Antigravity | `%USERPROFILE%\.gemini\skills` — verificar |
+| Codex | `%USERPROFILE%\.codex\skills` — verificar |
+
+Sin límite de agentes. Se deduplica por ruta: si ya está registrada, se informa y no se reinstala.
+
+Después, `scripts\update.ps1` sin argumentos actualiza todas las instalaciones registradas.
+
 ## Mensaje de cierre
 
 Se muestra una sola vez, al marcar `cierre`.

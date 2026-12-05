@@ -45,6 +45,20 @@
         "aceptadas": { "type": "array", "items": { "type": "string" } },
         "version_manifiesto": { "type": "string" }
       }
+    },
+    "instalaciones": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["agente", "target_dir"],
+        "properties": {
+          "agente": { "type": "string", "minLength": 1 },
+          "target_dir": { "type": "string", "minLength": 1 },
+          "version": { "type": "string" },
+          "registrado": { "type": "string" }
+        }
+      }
     }
   }
 }

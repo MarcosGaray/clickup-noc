@@ -16,6 +16,7 @@
 
 param(
     [string]$TargetDir = (Join-Path $env:USERPROFILE '.config\opencode\skill\clickup-noc'),
+    [string]$AgentName = 'opencode',
     [switch]$Force
 )
 
@@ -47,6 +48,7 @@ Copy-Item -Path (Join-Path $dist '*') -Destination $TargetDir -Recurse -Force
 
 . (Join-Path $dist 'scripts\ClickUpConfig.ps1')
 $configRoot = New-ClickUpConfig
+Set-ClickUpInstallation -AgentName $AgentName -TargetDir $TargetDir -Version $version
 
 Write-Host ''
 Write-Host ("Motor instalado: {0}" -f $TargetDir) -ForegroundColor Green

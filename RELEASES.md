@@ -4,6 +4,7 @@ Cambios que se ven al usar la skill. El detalle técnico está en [CHANGELOG.md]
 
 | Versión | Fecha | Lo más importante |
 |---|---|---|
+| 1.5.0 | 2026-12-05 | Instalación en otros agentes desde la configuración |
 | 1.4.1 | 2026-12-05 | Bienvenida, cierre y esta página |
 | 1.4.0 | 2026-12-05 | Reanudación por pasos y permisos por documento |
 | 1.3.2 | 2026-12-05 | Extensiones sin límite de líneas |
@@ -12,6 +13,12 @@ Cambios que se ven al usar la skill. El detalle técnico está en [CHANGELOG.md]
 | 1.2.0 | 2026-12-04 | Registro de tiempo local |
 | 1.1.0 | 2026-12-04 | Skills por proyecto |
 | 1.0.0 | 2026-12-04 | Versión inicial |
+
+## v1.5.0
+
+- Al terminar la configuración, ofrece instalar la misma skill en otros agentes.
+- Comparte la configuración: no se duplica nada.
+- Registra cada destino y actualiza todos juntos.
 
 ## v1.4.1
 
