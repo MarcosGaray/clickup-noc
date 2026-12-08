@@ -8,7 +8,15 @@
     no existe. Nunca sobrescribe configuración existente.
 
 .PARAMETER TargetDir
-    Directorio de instalación del motor.
+    Directorio de instalación del motor. Si se omite, usa opencode por
+    compatibilidad. Para otro agente, pasar la carpeta global de skills.
+
+.PARAMETER AgentName
+    Nombre del agente que se registra en state.instalaciones.
+
+.PARAMETER SourceRepo
+    Carpeta del repositorio desde la que se instala. Se registra para que la
+    configuración inicial pueda trackear el remoto.
 
 .PARAMETER Force
     Reinstala el motor aunque ya exista. No toca la configuración.
@@ -17,6 +25,7 @@
 param(
     [string]$TargetDir = (Join-Path $env:USERPROFILE '.config\opencode\skill\clickup-noc'),
     [string]$AgentName = 'opencode',
+    [string]$SourceRepo = '',
     [switch]$Force
 )
 
@@ -26,6 +35,19 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $dist = Join-Path $repoRoot 'dist'
 $manifestPath = Join-Path $dist 'MANIFEST.json'
+
+if (-not $SourceRepo) { $SourceRepo = $repoRoot }
+$sourceRemote = ''
+try {
+    $gitCommand = Get-Command git -ErrorAction SilentlyContinue
+    if ($null -ne $gitCommand) {
+        $sourceRemote = [string](& $gitCommand.Source -C $SourceRepo remote get-url origin 2>$null)
+        if ($LASTEXITCODE -ne 0) { $sourceRemote = '' }
+    }
+}
+catch {
+    $sourceRemote = ''
+}
 
 if (-not (Test-Path -LiteralPath $manifestPath)) {
     throw 'Falta dist/MANIFEST.json. Ejecutá scripts\build-manifest.ps1 antes de instalar.'
@@ -48,7 +70,7 @@ Copy-Item -Path (Join-Path $dist '*') -Destination $TargetDir -Recurse -Force
 
 . (Join-Path $dist 'scripts\ClickUpConfig.ps1')
 $configRoot = New-ClickUpConfig
-Set-ClickUpInstallation -AgentName $AgentName -TargetDir $TargetDir -Version $version
+Set-ClickUpInstallation -AgentName $AgentName -TargetDir $TargetDir -Version $version -SourceRepo $SourceRepo -SourceRemote $sourceRemote
 
 Write-Host ''
 Write-Host ("Motor instalado: {0}" -f $TargetDir) -ForegroundColor Green

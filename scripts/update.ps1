@@ -29,6 +29,18 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 if (-not $SourceDir) { $SourceDir = Join-Path $repoRoot 'dist' }
 
+$sourceRemote = ''
+try {
+    $gitCommand = Get-Command git -ErrorAction SilentlyContinue
+    if ($null -ne $gitCommand) {
+        $sourceRemote = [string](& $gitCommand.Source -C $repoRoot remote get-url origin 2>$null)
+        if ($LASTEXITCODE -ne 0) { $sourceRemote = '' }
+    }
+}
+catch {
+    $sourceRemote = ''
+}
+
 function Read-JsonFile {
     param([string]$Path)
     if (-not (Test-Path -LiteralPath $Path)) { return $null }
@@ -180,6 +192,8 @@ if ($null -ne $state) {
     $motor = $state.PSObject.Properties['motor']
     if ($null -ne $motor) {
         $motor.Value.version = $newVersion
+        $motor.Value | Add-Member -NotePropertyName 'ultimo_chequeo' -NotePropertyValue ((Get-Date).ToString('o')) -Force
+        $motor.Value | Add-Member -NotePropertyName 'version_remota' -NotePropertyValue $newVersion -Force
         $utf8 = New-Object System.Text.UTF8Encoding($false)
         $tmp = "$statePath.tmp"
         [System.IO.File]::WriteAllText($tmp, ($state | ConvertTo-Json -Depth 12), $utf8)
@@ -191,10 +205,10 @@ foreach ($target in $targets) {
     $normalized = [System.IO.Path]::GetFullPath($target).TrimEnd('\')
     if (-not (Test-Path -LiteralPath (Join-Path $normalized 'MANIFEST.json'))) { continue }
     if ($normalized -eq [System.IO.Path]::GetFullPath($defaultTarget).TrimEnd('\')) {
-        Set-ClickUpInstallation -AgentName 'opencode' -TargetDir $normalized -Version $newVersion
+        Set-ClickUpInstallation -AgentName 'opencode' -TargetDir $normalized -Version $newVersion -SourceRepo $repoRoot -SourceRemote $sourceRemote
     }
     else {
-        Set-ClickUpInstallation -TargetDir $normalized -Version $newVersion
+        Set-ClickUpInstallation -TargetDir $normalized -Version $newVersion -SourceRepo $repoRoot -SourceRemote $sourceRemote
     }
 }
 

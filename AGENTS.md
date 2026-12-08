@@ -33,7 +33,7 @@ Detalle completo en `docs/MAINTENANCE.md`.
 
 ## Lo que NO se hace
 
-- No editar la copia instalada en `%USERPROFILE%\.config\opencode\skill\clickup-noc\`. Se regenera desde `dist/`.
+- No editar las copias instaladas en las carpetas globales de skills de los agentes. Se regeneran desde `dist/`.
 - No copiar archivos de `dist/` a `schema/` ni al revés.
 - No agregar dependencias externas: PowerShell 5.1 y nada más.
 - No publicar sin `scan-secrets` limpio.

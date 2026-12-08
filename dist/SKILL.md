@@ -32,6 +32,8 @@ Cuando aplique una regla del proyecto, decilo: "aplicando la skill del proyecto 
 | Necesito | Archivo |
 |---|---|
 | Configurar por primera vez | `workflows/setup-interview.md` |
+| Resolver la carpeta global de un agente | `reference/agents.md` |
+| Ver si hay una versión nueva | `scripts/check-updates.ps1` |
 | Reglas del proyecto actual | `.agents/skills/clickup-noc-<slug>/SKILL.md` |
 | Crear una tarea | `workflows/create-task.md` |
 | Cerrar una tarea | `workflows/close-task.md` |
@@ -78,11 +80,23 @@ El canal API requiere token registrado. Si no hay token, todo se hace por MCP y 
 ## Rutas
 
 ```
-Motor    %USERPROFILE%\.config\opencode\skill\clickup-noc\
+Motor    La carpeta donde el agente cargó esta skill (ver state.instalaciones)
 Config   %USERPROFILE%\.config\clickup-noc\
+Agentes  reference/agents.md
 ```
 
 La configuración nunca se edita desde el motor. `profile.json`, `grants.json` y `state.json` son del usuario.
+
+La misma configuración se comparte entre agentes. El motor se instala en la carpeta global de skills de cada uno.
+
+## Actualizaciones
+
+Al inicio de la primera operación de una sesión, si `state.setup.completo` es `true` y `state.motor.ultimo_chequeo` tiene más de 24 horas, ejecutar `scripts\check-updates.ps1`.
+
+- Si no hay versión nueva, seguir sin avisar.
+- Si hay una versión nueva, avisar en una línea y preguntar si actualizar. No bloquear la tarea.
+- La actualización solo se ejecuta con pedido explícito, siguiendo `workflows/update-engine.md`.
+- Si el chequeo falla, ignorar y seguir. No reintentar en la misma sesión.
 
 ## Antes de cualquier escritura
 

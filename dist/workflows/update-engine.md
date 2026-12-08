@@ -2,7 +2,11 @@
 
 ## Cuándo
 
-Cuando el usuario lo pide explícitamente. Nunca de forma automática, nunca en medio de una tarea.
+Cuando el usuario lo pide explícitamente, incluso si la skill acaba de avisar que hay una versión nueva. Nunca de forma automática, nunca en medio de una tarea.
+
+## Aviso de versión nueva
+
+`scripts\check-updates.ps1` compara la versión instalada con la remota. Si hay una nueva, la skill avisa y pregunta. El aviso no actualiza nada: la actualización se ejecuta solo con confirmación.
 
 ## Qué se reemplaza y qué no
 
@@ -20,6 +24,7 @@ La separación es estructural: la configuración vive en otra carpeta.
 ### 1. Verificar el estado
 
 - `git status` limpio en el repositorio de la skill.
+- Si la carpeta no es un repositorio git, ejecutar `scripts\ensure-repo.ps1 -RepoRoot <ruta>` antes de continuar. No seguir si falla.
 - Sin tareas en curso que dependan del motor actual.
 
 ### 2. Traer la versión nueva

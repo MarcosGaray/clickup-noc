@@ -55,7 +55,35 @@ Detectar y confirmar, en una sola respuesta:
 - Sistema operativo y versión de PowerShell.
 - Directorio del motor instalado.
 - Directorio de configuración.
+- Agente actual y su carpeta global de skills.
 - Si existe `profile.json`: mostrar empresa, áreas y estado de configuración, y preguntar si se continúa o se reconfigura.
+
+### Repositorio
+
+Buscar la carpeta del repositorio en este orden:
+
+1. `source_repo` de la instalación actual en `state.instalaciones`.
+2. El directorio actual, si contiene `dist\MANIFEST.json` y `scripts\install.ps1`.
+3. Preguntar al usuario la ruta.
+
+Si la carpeta tiene `dist\MANIFEST.json` y `scripts\install.ps1`, es el repositorio fuente. Ejecutar:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File "<motor>\scripts\ensure-repo.ps1" -RepoRoot "<ruta>" -TargetDir "<motor>"
+```
+
+- Si no hay Git, el script lo instala sin preguntar (winget o MinGit portable).
+- Si la carpeta es una descarga, la trackea con `origin`; no hace `pull` ni toca archivos.
+- Si ya es un clon, no cambia el `origin` existente.
+- Si falla, informar el motivo y seguir. No bloquear la configuración.
+
+### Agente actual
+
+Reconocerse por el propio contexto: nombre del agente, prompt de sistema, herramientas y la ruta desde la que se cargó esta skill. Como respaldo, variables de entorno. Resolver la carpeta global con `reference/agents.md`.
+
+- Si el agente se reconoce: verificar que el motor actual esté en su carpeta global y registrado en `state.instalaciones`. Si no está, proponer instalarlo ahí con `<repo>\scripts\install.ps1 -TargetDir <ruta> -AgentName <nombre>` y confirmar la ruta antes de escribir.
+- Si no se reconoce: preguntar en texto libre "¿Para qué agente querés configurar la skill?". No asumir por el sistema operativo, por el directorio ni por el nombre del equipo.
+- Si la carpeta candidata no existe, no crearla a ciegas: pedir confirmación.
 
 Reconfigurar **no borra permisos**. Los permisos se revocan explícitamente.
 
@@ -142,6 +170,10 @@ Objetivo: declarar qué áreas son propias y cuáles ajenas.
 5. Para cada área propia, resolver estados y campos desde la lista real.
 
 **Carpeta sin listas.** Si `GET folder` devuelve la carpeta sin listas, no asumir que está vacía. Último recurso: leer tareas del workspace y agrupar por `list.id`. Documentado en `reference/clickup-api.md`.
+
+**Acceso acotado a carpeta o lista (401/403).** Si `GET space` o `GET folder` devuelve 401/403 (por ejemplo, `ACCESS_015`), no reintentar ni listar spaces. Pedir al usuario la URL o el ID de la lista concreta y continuar con los endpoints de lista: `GET list/{id}` y `GET list/{id}/field`. Si la lista no se puede leer, no declarar el área.
+
+**Lista vacía.** Una lista compartida sin tareas no aparece en el barrido `team/{id}/task`. Ese barrido devuelve tareas, no listas: no usarlo para descubrir listas. Si falta el ID, pedirlo.
 
 **Documentación.** Preguntar aparte:
 
@@ -251,29 +283,24 @@ Se ejecuta una sola vez, después de marcar `cierre` y antes del mensaje de cier
 Por cada agente, en bucle hasta que el usuario diga que no hay más:
 
 1. Preguntar cuál es. Texto libre, sin opciones cerradas.
-2. Intentar encontrar la carpeta global de skills de ese agente:
-   - Probar las candidatas conocidas.
+2. Reconocer el agente y resolver su carpeta global de skills con `reference/agents.md`.
+   - Si no se reconoce, preguntar la ruta.
+   - Las rutas de la tabla son candidatas: se prueban, nunca se asumen.
+3. Verificar la carpeta:
    - Si existe y contiene subcarpetas con `SKILL.md`, es compatible: proponerla.
    - Si existe pero no tiene `SKILL.md`, no asumir: preguntar.
    - Si no existe, no crearla a ciegas: pedir la ruta y confirmar antes de crearla.
-3. Confirmar la ruta antes de escribir.
-4. Verificar que el agente lea `SKILL.md`. Si no, avisar que no es compatible y no instalar.
-5. Instalar: `scripts\install.ps1 -TargetDir <ruta> -AgentName <nombre>`.
-6. Queda registrado en `state.instalaciones`.
-7. Aclarar tres cosas:
+4. Confirmar la ruta antes de escribir.
+5. Verificar que el agente lea `SKILL.md`. Si no, avisar que no es compatible y no instalar.
+6. Instalar: `<repo>\scripts\install.ps1 -TargetDir <ruta> -AgentName <nombre>`.
+7. Queda registrado en `state.instalaciones` con `source_repo` y `source_remote`.
+8. Aclarar tres cosas:
    - El MCP se conecta aparte en ese agente.
    - El token y el perfil son los mismos.
    - Hay que reiniciarlo para que descubra la skill.
-8. Preguntar si hay otro más. Repetir.
+9. Preguntar si hay otro más. Repetir.
 
-Candidatas conocidas. Se prueban, nunca se asumen:
-
-| Agente | Candidata |
-|---|---|
-| opencode | `%USERPROFILE%\.config\opencode\skill` |
-| Claude Code | `%USERPROFILE%\.claude\skills` |
-| Antigravity | `%USERPROFILE%\.gemini\skills` — verificar |
-| Codex | `%USERPROFILE%\.codex\skills` — verificar |
+Las rutas por defecto y las señales de reconocimiento están en `reference/agents.md`. No se asume el agente por el sistema operativo, por el directorio ni por el nombre del equipo. Si hay duda, se pregunta.
 
 Sin límite de agentes. Se deduplica por ruta: si ya está registrada, se informa y no se reinstala.
 
@@ -286,6 +313,8 @@ Se muestra una sola vez, al marcar `cierre`.
 > Listo. La skill quedó configurada.
 >
 > Gracias por usarla. Si ves algo que se puede mejorar o que no te cerró, dale el aviso al creador. Todo feedback constructivo es tenido en cuenta.
+>
+> La skill revisa si hay una versión nueva una vez al día y te avisa. No actualiza sola: la actualización la decidís vos.
 
 Si el usuario responde con una mejora, seguir `propose-change.md`. El mensaje visible no promete cambios inmediatos.
 

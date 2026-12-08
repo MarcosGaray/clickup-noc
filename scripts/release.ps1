@@ -41,7 +41,7 @@ foreach ($required in @('dist', 'schema', 'scripts', 'tests', 'templates', 'VERS
         Fail "Falta $required en el repositorio."
     }
 }
-foreach ($required in @('dist\SKILL.md', 'dist\rules-manifest.json', 'dist\MANIFEST.json', 'dist\scripts\ClickUpApi.ps1', 'dist\scripts\ClickUpConfig.ps1', 'dist\scripts\doctor.ps1')) {
+foreach ($required in @('dist\SKILL.md', 'dist\rules-manifest.json', 'dist\MANIFEST.json', 'dist\REPOSITORY', 'dist\reference\agents.md', 'dist\scripts\ClickUpApi.ps1', 'dist\scripts\ClickUpConfig.ps1', 'dist\scripts\doctor.ps1', 'dist\scripts\ensure-git.ps1', 'dist\scripts\ensure-repo.ps1', 'dist\scripts\check-updates.ps1')) {
     if (-not (Test-Path -LiteralPath (Join-Path $repoRoot $required))) {
         Fail "Falta $required en dist."
     }

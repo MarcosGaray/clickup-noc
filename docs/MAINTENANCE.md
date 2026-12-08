@@ -50,6 +50,23 @@ Subir `VERSION` en el mismo commit. Un cambio de contenido es un cambio de parch
 4. **Todo `.ps1` va en UTF-8 con BOM.** PowerShell 5.1 lee los archivos sin BOM como ANSI y corrompe los acentos al parsear: una comparación con `"planificación"` falla aunque el dato sea correcto. El test de layout lo verifica.
 5. Correr `tests/run-tests.ps1`.
 
+## Soporte de agentes
+
+- Las rutas por defecto y las señales de reconocimiento viven en `dist/reference/agents.md`.
+- La skill es genérica: el agente se reconoce o pregunta. No agregar lógica por agente en los scripts.
+- Si un agente cambia su carpeta global, actualizar la referencia y el Paso 0/Paso 8 de `setup-interview.md`.
+- `install.ps1` es un copiador genérico: recibe `-TargetDir` y `-AgentName`, no detecta agentes por sí solo.
+- Antigravity tiene dos superficies: App (`~/.gemini/config/skills`) y CLI (`~/.gemini/skills`, `~/.gemini/antigravity-cli/skills`). No mezclarlas.
+
+## Repositorio y actualizaciones
+
+- `dist/REPOSITORY` contiene el remoto canónico. Si cambia el repositorio, actualizarlo.
+- `ensure-git.ps1` no debe requerir administrador: winget primero, MinGit portable como respaldo.
+- `ensure-repo.ps1` no hace `pull`, `checkout`, `commit` ni `push`. No debe pisar un `origin` existente.
+- `check-updates.ps1` consulta `VERSION` remota con HTTP, sin token. El intervalo es de 24 horas.
+- El aviso de versión nueva no actualiza. La actualización sigue siendo explícita.
+- Probar `ensure-repo` contra un repo bare local; no depender de la red en tests.
+
 ## Publicación
 
 ```powershell
@@ -92,6 +109,10 @@ Si un repositorio tiene un skill de ClickUp sin `extends`, `doctor` avisa: no se
 | Usuarios con escrituras bloqueadas tras actualizar | Subió la versión del manifiesto de reglas | Es lo esperado: deben re-aceptar |
 | Se perdió una configuración | Se escribió dentro de `dist/` | Recuperar desde `_conflicts/` o desde el backup del usuario |
 | El instalador pisa archivos | Se modificó `install.ps1` sin respetar el manifiesto | Revisar `scripts/update.ps1` |
+| No se reconoce el agente | No hay señal clara en el entorno | Preguntar para qué agente configurar y resolver la ruta con `reference/agents.md` |
+| Git no está instalado | `ensure-git.ps1` no pudo con winget ni con MinGit | Revisar red/permisos; instalar Git manualmente y volver a ejecutar |
+| PowerShell bloquea los scripts | ExecutionPolicy restrictiva | `-ExecutionPolicy Bypass -NoProfile`; si es Group Policy, IT |
+| No aparece el aviso de versión nueva | Throttle de 24 h o sin conexión | Revisar `state.motor.ultimo_chequeo`; forzar con `check-updates.ps1 -Force` |
 
 ## Checklist de release
 
@@ -100,7 +121,9 @@ Si un repositorio tiene un skill de ClickUp sin `extends`, `doctor` avisa: no se
 - [ ] `VERSION` coincide con la última entrada del changelog.
 - [ ] `schema_version` subido si cambió el perfil.
 - [ ] Versión del manifiesto de reglas subida si cambió una regla.
+- [ ] `dist/REPOSITORY` apunta al remoto correcto.
+- [ ] `dist/reference/agents.md` revisado si cambió una ruta de agente.
 - [ ] `build-manifest.ps1` ejecutado al final.
-- [ ] `tests/run-tests.ps1` en verde.
+- [ ] `tests/run-tests.ps1` en verde, incluidos `ensure-repo` y `check-updates`.
 - [ ] `scan-secrets.ps1` limpio.
 - [ ] Sin identificadores reales en `examples/` ni en `docs/`.

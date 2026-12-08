@@ -193,6 +193,25 @@ try {
         Assert-Equal 'Marcador' $after.empresa.nombre 'la configuración fue pisada'
     }
 
+    Test-Case 'la instalación registra origen y no borra versión al actualizar el registro' {
+        $statePath = Join-Path $env:CLICKUP_NOC_HOME 'state.json'
+        $state = Read-JsonFile $statePath
+        $entry = @($state.instalaciones | Where-Object {
+                [System.IO.Path]::GetFullPath($_.target_dir).TrimEnd('\') -eq [System.IO.Path]::GetFullPath($target).TrimEnd('\')
+            })[0]
+        Assert-True ($null -ne $entry) 'no se registró la instalación'
+        Assert-True ([bool]$entry.source_repo) 'falta source_repo'
+        $beforeVersion = [string]$entry.version
+        $beforeRepo = [string]$entry.source_repo
+
+        Set-ClickUpInstallation -TargetDir $target
+        $after = @((Read-JsonFile $statePath).instalaciones | Where-Object {
+                [System.IO.Path]::GetFullPath($_.target_dir).TrimEnd('\') -eq [System.IO.Path]::GetFullPath($target).TrimEnd('\')
+            })[0]
+        Assert-Equal $beforeVersion ([string]$after.version) 'la versión se borró'
+        Assert-Equal $beforeRepo ([string]$after.source_repo) 'el origen se borró'
+    }
+
     $source2 = Join-Path $tempRoot 'dist2'
 
     Test-Case 'preparar versión 9.9.9' {
@@ -241,6 +260,131 @@ try {
         foreach ($t in @($target, $target2)) {
             $v = [System.IO.File]::ReadAllText((Join-Path $t 'VERSION'), [System.Text.Encoding]::UTF8).Trim()
             Assert-Equal '9.9.9' $v "versión en $t"
+        }
+    }
+
+    Write-Host ''
+    Write-Host 'Repositorio y actualizaciones'
+
+    Test-Case 'ensure-git detecta sin instalar' {
+        $output = & $exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repoRoot 'dist\scripts\ensure-git.ps1') -CheckOnly
+        $json = (($output -join "`n") | ConvertFrom-Json)
+        $gitCommand = Get-Command git -ErrorAction SilentlyContinue
+        if ($null -ne $gitCommand) {
+            Assert-True ($json.ok -eq $true) "no detectó git: $($json.error)"
+        }
+        else {
+            Assert-True ($json.ok -eq $false) 'sin git debe devolver false'
+        }
+    }
+
+    if ($null -ne (Get-Command git -ErrorAction SilentlyContinue)) {
+        $previousGitEap = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        try {
+            $bare = Join-Path $tempRoot 'remote.git'
+            $seed = Join-Path $tempRoot 'seed'
+            $download = Join-Path $tempRoot 'download'
+            $other = Join-Path $tempRoot 'other.git'
+
+        & git init --bare $bare 2>$null | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw 'git init --bare falló' }
+        & git -C $bare symbolic-ref HEAD refs/heads/main
+        & git clone --quiet $bare $seed 2>$null | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw 'git clone falló' }
+        New-Item -ItemType Directory -Path (Join-Path $seed 'dist') -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $seed 'dist\MANIFEST.json') -Value '{"version":"1.0.0"}' -Encoding UTF8
+        Set-Content -LiteralPath (Join-Path $seed 'SKILL.md') -Value '# test' -Encoding UTF8
+        & git -C $seed add . 2>$null | Out-Null
+        & git -C $seed -c user.name='Test' -c user.email='test@example.invalid' commit -m 'init' 2>$null | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw 'git commit falló' }
+        & git -C $seed push --quiet origin HEAD:main 2>$null | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw 'git push falló' }
+
+        New-Item -ItemType Directory -Path (Join-Path $download 'dist') -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $download 'dist\MANIFEST.json') -Value '{"version":"1.0.0"}' -Encoding UTF8
+        Set-Content -LiteralPath (Join-Path $download 'SKILL.md') -Value '# test' -Encoding UTF8
+        Set-Content -LiteralPath (Join-Path $download 'marker.txt') -Value 'keep' -Encoding UTF8
+
+        Test-Case 'ensure-repo trackea una descarga sin tocar archivos' {
+            $output = & $exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repoRoot 'dist\scripts\ensure-repo.ps1') -RepoRoot $download -Remote $bare -TargetDir $target
+            $json = (($output -join "`n") | ConvertFrom-Json)
+            Assert-True ($json.ok -eq $true) "ensure-repo: $($json.error)"
+            Assert-Equal 'descargado' $json.mode 'modo'
+            Assert-Equal 'origin/main' $json.tracking 'tracking'
+            Assert-True (Test-Path -LiteralPath (Join-Path $download '.git')) 'falta .git'
+            Assert-True (Test-Path -LiteralPath (Join-Path $download 'marker.txt')) 'se perdió un archivo del working tree'
+            $origin = (& git -C $download remote get-url origin)
+            Assert-Equal $bare $origin 'origin'
+            $upstream = (& git -C $download for-each-ref --format='%(upstream:short)' refs/heads/main)
+            Assert-Equal 'origin/main' $upstream 'upstream'
+
+            $state = Read-JsonFile (Join-Path $env:CLICKUP_NOC_HOME 'state.json')
+            $entry = @($state.instalaciones | Where-Object {
+                    [System.IO.Path]::GetFullPath($_.target_dir).TrimEnd('\') -eq [System.IO.Path]::GetFullPath($target).TrimEnd('\')
+                })[0]
+            Assert-Equal ([System.IO.Path]::GetFullPath($download)) ([string]$entry.source_repo) 'source_repo en state'
+            Assert-Equal $bare ([string]$entry.source_remote) 'source_remote en state'
+        }
+
+        Test-Case 'ensure-repo es idempotente y no pisa un origin distinto' {
+            $output = & $exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repoRoot 'dist\scripts\ensure-repo.ps1') -RepoRoot $download -Remote $bare -TargetDir $target
+            $json = (($output -join "`n") | ConvertFrom-Json)
+            Assert-True ($json.ok -eq $true) "segunda ejecución: $($json.error)"
+            Assert-Equal 'clonado' $json.mode 'modo en la segunda ejecución'
+            $remotes = @(& git -C $download remote)
+            Assert-Equal 1 $remotes.Count 'cantidad de remotos'
+
+            & git init --bare $other 2>$null | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw 'git init --bare del segundo remoto falló' }
+            $output = & $exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repoRoot 'dist\scripts\ensure-repo.ps1') -RepoRoot $download -Remote $other -TargetDir $target
+            $json = (($output -join "`n") | ConvertFrom-Json)
+            Assert-True ($json.ok -eq $true) "tercera ejecución: $($json.error)"
+            $origin = (& git -C $download remote get-url origin)
+            Assert-Equal $bare $origin 'no debe pisar el origin'
+            Assert-True ($json.warning -match 'origin existente distinto') 'debe avisar el origin distinto'
+        }
+        }
+        finally {
+            $ErrorActionPreference = $previousGitEap
+        }
+    }
+
+    Test-Case 'check-updates compara, avisa y respeta el throttle' {
+        $updatesHome = Join-Path $tempRoot 'updates'
+        New-Item -ItemType Directory -Path $updatesHome -Force | Out-Null
+        $prevHome = $env:CLICKUP_NOC_HOME
+        $env:CLICKUP_NOC_HOME = $updatesHome
+        $utf8 = New-Object System.Text.UTF8Encoding($false)
+        try {
+            $state = [ordered]@{
+                setup  = [ordered]@{ paso = 'completo'; completo = $true; fecha = $null }
+                motor  = [ordered]@{ version = '1.6.0'; perfil_esquema = 1 }
+                reglas = [ordered]@{ aceptadas = @(); version_manifiesto = '' }
+            }
+            [System.IO.File]::WriteAllText((Join-Path $updatesHome 'state.json'), ($state | ConvertTo-Json -Depth 12), $utf8)
+
+            $output = & $exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repoRoot 'dist\scripts\check-updates.ps1') -RemoteVersion '99.0.0' -Force
+            $json = (($output -join "`n") | ConvertFrom-Json)
+            Assert-True ($json.ok -eq $true) "check-updates: $($json.error)"
+            Assert-True ($json.hay_actualizacion -eq $true) 'debe detectar la versión nueva'
+            Assert-Equal '99.0.0' $json.remota 'versión remota'
+
+            $saved = Read-JsonFile (Join-Path $updatesHome 'state.json')
+            Assert-True ([bool]$saved.motor.ultimo_chequeo) 'falta ultimo_chequeo'
+            Assert-Equal '99.0.0' ([string]$saved.motor.version_remota) 'version_remota'
+
+            $output = & $exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repoRoot 'dist\scripts\check-updates.ps1') -RemoteVersion '99.0.0'
+            $json = (($output -join "`n") | ConvertFrom-Json)
+            Assert-True ($json.omitido -eq $true) 'el segundo chequeo debe omitirse'
+
+            $output = & $exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repoRoot 'dist\scripts\check-updates.ps1') -RemoteVersion '0.0.1' -Force
+            $json = (($output -join "`n") | ConvertFrom-Json)
+            Assert-True ($json.ok -eq $true) "check-updates sin novedad: $($json.error)"
+            Assert-True ($json.hay_actualizacion -eq $false) 'no debe haber actualización'
+        }
+        finally {
+            $env:CLICKUP_NOC_HOME = $prevHome
         }
     }
 

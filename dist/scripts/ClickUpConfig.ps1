@@ -90,7 +90,7 @@ function New-ClickUpConfig {
     if (-not (Test-Path -LiteralPath $statePath) -or $Force) {
         $state = [ordered]@{
             setup  = [ordered]@{ paso = 'no_iniciado'; completo = $false; fecha = $null }
-            motor  = [ordered]@{ version = '0.0.0'; perfil_esquema = 1 }
+            motor  = [ordered]@{ version = '0.0.0'; perfil_esquema = 1; ultimo_chequeo = $null; version_remota = '' }
             reglas = [ordered]@{ aceptadas = @(); version_manifiesto = '' }
         }
         Write-ClickUpJson -Path $statePath -Object $state
@@ -225,7 +225,9 @@ function Set-ClickUpInstallation {
     param(
         [string]$AgentName = '',
         [Parameter(Mandatory = $true)][string]$TargetDir,
-        [string]$Version = ''
+        [string]$Version = '',
+        [string]$SourceRepo = '',
+        [string]$SourceRemote = ''
     )
 
     $statePath = Get-ClickUpConfigPath 'state.json'
@@ -248,17 +250,22 @@ function Set-ClickUpInstallation {
 
     if ($null -ne $existing) {
         if ($AgentName) { $existing.agente = $AgentName }
-        $existing.version = $Version
+        if ($Version) { $existing.version = $Version }
+        if ($SourceRepo) { $existing | Add-Member -NotePropertyName 'source_repo' -NotePropertyValue $SourceRepo -Force }
+        if ($SourceRemote) { $existing | Add-Member -NotePropertyName 'source_remote' -NotePropertyValue $SourceRemote -Force }
         $existing.registrado = (Get-Date).ToString('o')
     }
     else {
         $name = if ($AgentName) { $AgentName } else { 'desconocido' }
-        [void]$list.Add([pscustomobject]@{
-                agente     = $name
-                target_dir = $normalized
-                version    = $Version
-                registrado = (Get-Date).ToString('o')
-            })
+        $entry = [ordered]@{
+            agente     = $name
+            target_dir = $normalized
+            version    = $Version
+            registrado = (Get-Date).ToString('o')
+        }
+        if ($SourceRepo) { $entry['source_repo'] = $SourceRepo }
+        if ($SourceRemote) { $entry['source_remote'] = $SourceRemote }
+        [void]$list.Add([pscustomobject]$entry)
     }
 
     $state | Add-Member -NotePropertyName 'instalaciones' -NotePropertyValue @($list) -Force

@@ -34,7 +34,9 @@
       "required": ["version", "perfil_esquema"],
       "properties": {
         "version": { "type": "string" },
-        "perfil_esquema": { "type": "integer" }
+        "perfil_esquema": { "type": "integer" },
+        "ultimo_chequeo": { "type": ["string", "null"] },
+        "version_remota": { "type": "string" }
       }
     },
     "reglas": {
@@ -56,7 +58,9 @@
           "agente": { "type": "string", "minLength": 1 },
           "target_dir": { "type": "string", "minLength": 1 },
           "version": { "type": "string" },
-          "registrado": { "type": "string" }
+          "registrado": { "type": "string" },
+          "source_repo": { "type": "string" },
+          "source_remote": { "type": "string" }
         }
       }
     }

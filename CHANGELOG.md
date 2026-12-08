@@ -4,6 +4,31 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Versionado se
 
 Tipos de cambio: `motor`, `regla`, `esquema`, `seguridad`, `script`, `docs`.
 
+## [1.6.0] - 2026-12-05
+
+### motor
+- Paso 0: detecta si la carpeta es un clon o una descarga; si falta Git, lo instala; trackea el repo con `origin` sin tocar archivos.
+- La skill se autorreconoce por agente y resuelve su carpeta global; si no puede, pregunta.
+- Antigravity: rutas correctas para App y CLI.
+- Acceso acotado: 401/403 en space/folder se resuelve desde la lista; no se listan spaces.
+- Aviso de versión nueva cada 24 horas, sin actualizar solo.
+
+### esquema
+- `state.instalaciones[]`: `source_repo` y `source_remote`.
+- `state.motor`: `ultimo_chequeo` y `version_remota`.
+
+### script
+- `ensure-git.ps1`: instala Git con winget o MinGit portable si falta.
+- `ensure-repo.ps1`: detecta clon o descarga y deja la rama siguiendo `origin`.
+- `check-updates.ps1`: compara la versión instalada con la remota.
+- `install.ps1 -SourceRepo`; `Set-ClickUpInstallation` preserva versión y origen.
+- `update.ps1` actualiza el estado del chequeo y conserva el origen.
+
+### docs
+- `reference/agents.md` con rutas y señales por agente.
+- README: instalación por agente, ZIP auto-track y ExecutionPolicy.
+- `reference/clickup-api.md`: ACCESS_015 y listas vacías.
+
 ## [1.5.0] - 2026-12-05
 
 ### motor

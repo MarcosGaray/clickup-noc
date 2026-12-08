@@ -12,6 +12,8 @@
 | Nunca borra sin confirmar | Doble confirmación | No se pierde nada por accidente | Borrar requiere un paso extra |
 | Actualizaciones seguras | Reemplaza la herramienta, no tu configuración | Mejoras sin perder lo que configuraste | Hay que ejecutar la actualización a mano |
 | Reglas por proyecto | Cada repositorio puede tener las suyas | Flexibilidad sin duplicar todo | Hay que mantener cada skill local |
+| Varios agentes | La misma skill y configuración en opencode, Claude Code, Antigravity, Codex, Cursor, Gemini CLI y Copilot CLI | Un solo perfil y permisos | Hay que instalar el motor en cada agente |
+| Aviso de actualizaciones | Consulta una vez al día si hay una versión nueva | Te enterás sin preguntar | Requiere conexión y una confirmación para actualizar |
 
 ## Para qué le sirve al operario
 

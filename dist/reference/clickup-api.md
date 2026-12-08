@@ -84,6 +84,10 @@ El payload necesita declararlo:
 
 **Carpeta sin listas.** `GET folder/{id}` puede devolver `lists: []` aunque la carpeta tenga listas. No asumir que está vacía. Último recurso: leer tareas del workspace (`GET team/{team_id}/task`) y agrupar por `list.id`. Es un camino de descubrimiento, no el normal: preferir siempre resolver desde una lista conocida.
 
+**Acceso acotado a carpeta o lista (401/403).** `GET space/{id}/folder` puede devolver 401/403 aunque el usuario acceda a una carpeta o lista concreta. El código observado es `ACCESS_015`, pero no está en el catálogo público de errores: tratá cualquier 401/403 de space/folder como límite de acceso, no como token inválido. No listar spaces. Pedir la URL o el ID de la lista y resolver con `GET list/{id}` y `GET list/{id}/field`.
+
+**El barrido de tareas no descubre listas vacías.** `GET team/{id}/task` devuelve tareas, no listas. Una lista compartida sin tareas no aparece. El barrido es un último recurso para encontrar tareas, no un método para descubrir listas. Si falta el ID, pedirlo.
+
 ### `GET list` no devuelve los campos personalizados
 
 `GET list/{id}` trae estados pero no campos. Los campos, incluidos los heredados de carpeta, se leen con `GET list/{id}/field`. Los campos a nivel space pueden devolver 401 aunque la lista sea accesible: en ese caso se usa el endpoint de la lista.

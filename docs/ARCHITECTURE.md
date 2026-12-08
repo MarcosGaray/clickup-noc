@@ -5,16 +5,21 @@
 Motor y configuración viven en árboles separados. La actualización solo sabe tocar uno.
 
 ```
-Instalación (motor, reemplazable)
-  %USERPROFILE%\.config\opencode\skill\clickup-noc\
+Instalación (motor, reemplazable; una por agente)
+  <carpeta global de skills del agente>\clickup-noc\
     SKILL.md
     rules/
     workflows/
     areas/_template.md
     scripts/
+      ensure-git.ps1
+      ensure-repo.ps1
+      check-updates.ps1
     reference/
+      agents.md
     rules-manifest.json
     MANIFEST.json
+    REPOSITORY
     VERSION
 
 Configuración (usuario, intocable)
@@ -58,8 +63,26 @@ Configuración (usuario, intocable)
 6. Migrar profile.json de forma aditiva (solo agrega claves con default).
 7. Comparar rules-manifest.json contra las reglas aceptadas en state.json.
    - Regla nueva o modificada: exigir aceptación antes de habilitar escrituras.
-8. Ejecutar doctor. Si falla, la skill queda en modo lectura.
+8. Actualizar motor.ultimo_chequeo y motor.version_remota para no avisar de la versión recién instalada.
+9. Ejecutar doctor. Si falla, la skill queda en modo lectura.
 ```
+
+## Agentes
+
+La skill es genérica. El motor se instala en la carpeta global de skills del agente; la configuración es única y se comparte.
+
+- `state.instalaciones[]` registra agente, `target_dir`, versión, `source_repo` y `source_remote`.
+- El agente se reconoce por su contexto y, como respaldo, por variables de entorno. Si no hay certeza, pregunta.
+- Las rutas candidatas y las señales están en `dist/reference/agents.md`. Se prueban, nunca se asumen.
+- `update.ps1` sin argumentos actualiza todas las instalaciones registradas.
+
+## Repositorio y actualizaciones
+
+- `dist/REPOSITORY` declara el remoto canónico.
+- `ensure-git.ps1` instala Git si falta (winget o MinGit portable).
+- `ensure-repo.ps1` detecta clon o descarga, inicializa `.git` si hace falta y deja la rama siguiendo `origin` sin tocar el working tree. Nunca hace `pull`.
+- `check-updates.ps1` consulta `VERSION` remota y guarda `motor.ultimo_chequeo`. Intervalo: 24 horas.
+- El aviso de versión nueva no actualiza: la actualización se ejecuta solo con pedido explícito y sigue `workflows/update-engine.md`.
 
 ## Migración de esquema
 
@@ -105,4 +128,5 @@ skill del proyecto  >  skill global  >  defaults del motor
 | Actualizar el motor | Riesgo de pisar configuración | Imposible: otra carpeta |
 | Desinstalar y reinstalar | Se pierde la configuración | La configuración sobrevive |
 | Editar una regla a mano | Se pierde en el próximo update | Se respalda en `_conflicts/` |
+| Instalar en otro agente | Se duplica la configuración | Se comparte la configuración; el motor es una copia |
 | Versionar el repo | Aparecen datos reales | Cero datos reales |

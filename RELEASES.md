@@ -4,6 +4,7 @@ Cambios que se ven al usar la skill. El detalle técnico está en [CHANGELOG.md]
 
 | Versión | Fecha | Lo más importante |
 |---|---|---|
+| 1.6.0 | 2026-12-05 | Repo auto-trackeado, agentes genéricos y aviso de actualizaciones |
 | 1.5.0 | 2026-12-05 | Instalación en otros agentes desde la configuración |
 | 1.4.1 | 2026-12-05 | Bienvenida, cierre y esta página |
 | 1.4.0 | 2026-12-05 | Reanudación por pasos y permisos por documento |
@@ -13,6 +14,15 @@ Cambios que se ven al usar la skill. El detalle técnico está en [CHANGELOG.md]
 | 1.2.0 | 2026-12-04 | Registro de tiempo local |
 | 1.1.0 | 2026-12-04 | Skills por proyecto |
 | 1.0.0 | 2026-12-04 | Versión inicial |
+
+## v1.6.0
+
+- Si descargaste el ZIP, la configuración lo convierte en repo git y lo deja siguiendo el remoto; si falta Git, lo instala.
+- La skill reconoce el agente y resuelve su carpeta; si no, te pregunta.
+- Antigravity App y CLI tienen rutas propias.
+- En espacios compartidos, si el Space no es accesible, pide la lista y sigue.
+- Avisa si hay una versión nueva; la actualización la decidís vos.
+- En Windows, cómo saltear ExecutionPolicy.
 
 ## v1.5.0
 
