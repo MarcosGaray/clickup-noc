@@ -21,6 +21,9 @@ Paginación: 100 por página, cortar en última página o con menos de 100.
 | Estados inexistentes en la lista | Estado encontrado y dónde |
 | Duplicados por título | Pares de identificadores |
 | Fechas de ciclo de vida sin hora | Identificador y campo |
+| Tareas cerradas sin tiempo ni dispensa | Lista, identificador y nombre |
+| Tareas activas sin entrada de tiempo abierta | Lista, identificador y nombre |
+| Listas sin permiso `time_tracking` | Lista y área |
 
 ## Cómo se reporta
 

@@ -20,6 +20,8 @@ El envío a ClickUp es una **entrada manual** con inicio y fin explícitos. No c
 
 Dos agentes pueden registrar en paralelo sin pisarse: el único estado compartido es la tarea, y eso ya está cubierto por permisos.
 
+**Gate de permiso.** Antes de abrir una entrada se consulta la compuerta de escritura sobre la lista destino y la operación `time_tracking` (`scripts/check-write.ps1 -TargetId <lista> -Operation time_tracking`). Si la decisión es negativa, se pide autorización y se registra el permiso. Sin permiso ni dispensa explícita del usuario, no se abre la entrada ni se inicia el trabajo.
+
 ## TIME-03 · Cronómetro activo
 
 Si al iniciar el trabajo hay un cronómetro nativo activo:
@@ -42,6 +44,8 @@ Fases válidas: `planificacion`, `desarrollo`, `pruebas`.
 
 Una sola entrada activa por sesión. Al cambiar de fase se cierra la anterior y se abre la siguiente.
 
+**Gate de cierre.** Al pasar a un estado terminal se cierra la última entrada y se envían todas las pendientes de la tarea. Sin al menos una entrada enviada o una dispensa explícita registrada en `## Evidencia`, la tarea no se cierra.
+
 ## TIME-06 · Las fechas salen del registro real
 
 | Fecha | Origen |
@@ -63,3 +67,11 @@ La duración registrada es la real, en milisegundos. Si se muestra en minutos, e
 Al iniciar sesión se listan las entradas cerradas sin enviar, con tarea, fase y duración.
 
 Se informan. **No se envían solas**: cada envío se confirma, porque una entrada mal atribuida es más difícil de corregir que de crear.
+
+Al cerrar una tarea no puede quedar ninguna entrada cerrada sin enviar: se envían en la misma sesión.
+
+## Evidencia del tiempo
+
+El cuerpo de la tarea incluye, en `## Evidencia`, el total registrado y el desglose por fase con los identificadores de las entradas de ClickUp. Si el usuario dispensa el registro, se escribe `Tiempo: dispensa (motivo)` con sus palabras.
+
+Sin ese bloque la tarea no se considera documentada, aunque el estado permita cerrarla.

@@ -4,6 +4,7 @@ Cambios que se ven al usar la skill. El detalle técnico está en [CHANGELOG.md]
 
 | Versión | Fecha | Lo más importante |
 |---|---|---|
+| 1.8.0 | 2026-12-08 | Registro de tiempo obligatorio en el motor global |
 | 1.7.0 | 2026-12-08 | Compuerta de escritura única para MCP y API |
 | 1.6.0 | 2026-12-05 | Repo auto-trackeado, agentes genéricos y aviso de actualizaciones |
 | 1.5.0 | 2026-12-05 | Instalación en otros agentes desde la configuración |
@@ -15,6 +16,12 @@ Cambios que se ven al usar la skill. El detalle técnico está en [CHANGELOG.md]
 | 1.2.0 | 2026-12-04 | Registro de tiempo local |
 | 1.1.0 | 2026-12-04 | Skills por proyecto |
 | 1.0.0 | 2026-12-04 | Versión inicial |
+
+## v1.8.0
+
+- El tiempo se registra siempre: registro local por fase y entrada manual enviada al cerrar.
+- Sin permiso `time_tracking` no se abre la entrada; sin entrada enviada ni dispensa explícita, no hay estado terminal.
+- La evidencia incluye total y desglose por fase. Manifiesto de reglas 1.5.0.
 
 ## v1.7.0
 

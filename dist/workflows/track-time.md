@@ -10,6 +10,7 @@ El agente registra **localmente** y envía **entradas manuales** por API.
 
 | Momento | Acción |
 |---|---|
+| Antes de crear la tarea | Verificar `time_tracking` y abrir `planificacion` |
 | Empieza la planificación | Abrir entrada `planificacion` |
 | Pasa a desarrollo | Cerrar `planificacion`, abrir `desarrollo`, escribir fecha de inicio |
 | Pasa a pruebas | Cerrar `desarrollo`, abrir `pruebas` |
@@ -27,6 +28,8 @@ El agente registra **localmente** y envía **entradas manuales** por API.
 4. Compuerta: check-write.ps1 -TargetId <lista> -Operation time_tracking -Json
 5. Abrir la entrada local.
 ```
+
+Si la compuerta niega, no se abre la entrada ni se inicia el trabajo: se pide autorización y se registra el permiso. La única excepción es una dispensa explícita del usuario, que se escribe en `## Evidencia`.
 
 ## Comandos
 
@@ -67,6 +70,18 @@ Get-ClickUpPendingTimeEntries
 ```
 
 Se informan con tarea, fase y duración. No se envían solos: cada uno se confirma.
+
+## Gate de cierre
+
+Una tarea no pasa a estado terminal sin al menos una entrada enviada o una dispensa explícita en `## Evidencia`.
+
+Al cerrar:
+
+1. Cerrar la entrada activa.
+2. Enviar todas las entradas cerradas de la tarea.
+3. Escribir en `## Evidencia` el total, el desglose por fase y los identificadores de ClickUp.
+
+Si el usuario dispensa el registro, se escribe `Tiempo: dispensa (motivo)` y no se inventan duraciones.
 
 ## Errores
 

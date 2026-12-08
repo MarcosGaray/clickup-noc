@@ -4,6 +4,16 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Versionado se
 
 Tipos de cambio: `motor`, `regla`, `esquema`, `seguridad`, `script`, `docs`.
 
+## [1.8.0] - 2026-12-08
+
+### regla
+- Regla no negociable 11: el tiempo se registra siempre; gate de permiso `time_tracking` antes de abrir la entrada y gate de cierre sin entradas ni dispensa.
+- `TIME-02`, `TIME-05` y `TIME-08` exigen compuerta de permiso, envío en la misma sesión y bloque de tiempo en `## Evidencia`.
+- Manifiesto de reglas 1.5.0 con `TIME-09`, que declara la regla 11 y obliga a re-aceptarla.
+
+### docs
+- `create-task.md`, `close-task.md`, `track-time.md` y `audit.md` incorporan los gates y los controles de auditoría.
+
 ## [1.7.0] - 2026-12-08
 
 ### seguridad

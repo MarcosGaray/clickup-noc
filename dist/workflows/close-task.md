@@ -6,6 +6,7 @@
 2. `doctor.ps1` en verde.
 3. Permiso `cerrar` vigente sobre la lista, confirmado con `scripts/check-write.ps1`.
 4. El usuario pidió cerrar, o confirmó que corresponde.
+5. Tiempo registrado: al menos una entrada enviada para la tarea o una dispensa explícita del usuario registrada en `## Evidencia`.
 
 ## Pasos
 
@@ -31,6 +32,7 @@ La evidencia contiene, en pasado y concreto:
 - Qué se hizo.
 - Qué se verificó y con qué resultado.
 - Qué queda pendiente, si algo.
+- Total de tiempo y desglose por fase con los identificadores de ClickUp, o `Tiempo: dispensa (motivo)`.
 
 Sin credenciales, sin rutas personales, sin datos de otras áreas.
 
@@ -43,6 +45,8 @@ Si hay una entrada activa:
 3. Enviarla como entrada manual.
 
 Si el cronómetro nativo está activo sobre esta tarea, no se registra tiempo: se avisa del riesgo de duplicar. Detalle en `track-time.md`.
+
+Sin al menos una entrada enviada o una dispensa explícita del usuario en el cuerpo, la tarea no pasa a estado terminal. No se cierra "para después".
 
 ### 5. Estado terminal
 

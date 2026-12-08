@@ -60,6 +60,7 @@ No leas todo. Leé el archivo del caso y las reglas que ese archivo cite.
 8. **Cuerpo por sección.** Se reemplaza solo la sección que cambia. El reemplazo total requiere pedido explícito. `rules/05-evidence.md`.
 9. **Zonas restringidas.** Lo declarado como sensible no se lee, no se cita, no se copia y no se modifica. Credenciales: sin excepción. `rules/09-sensitive.md`.
 10. **Documentación en Docs.** Nunca se elimina ni se archiva un documento o página. `rules/10-docs.md`.
+11. **El tiempo se registra siempre.** Toda tarea con trabajo persistente lleva registro local por fase y entrada manual enviada al cerrar. Sin permiso `time_tracking` no se abre la entrada: se pide. Sin entrada enviada ni dispensa explícita, no hay estado terminal. `rules/08-time.md`.
 
 ## Matriz de canales
 

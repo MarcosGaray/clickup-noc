@@ -6,6 +6,7 @@
 2. `doctor.ps1` en verde.
 3. Permiso `crear` vigente sobre la lista destino, confirmado con `scripts/check-write.ps1`.
 4. La lista existe y pertenece a un área declarada.
+5. Permiso `time_tracking` vigente sobre la lista destino. Si falta, se pide antes de crear; sin permiso ni dispensa explícita no se inicia el trabajo (`rules/08-time.md`).
 
 Si falta cualquiera, no se crea.
 
@@ -49,6 +50,8 @@ La fecha de planificación es el **inicio real del trabajo**, no el momento de c
 Se escribe con hora y zona del usuario. Los campos de inicio y fin de desarrollo quedan vacíos hasta que corresponda.
 
 Si la tarea se crea después de haber planificado, vincular la entrada de tiempo a la tarea creada.
+
+Si no hay una entrada `planificacion` abierta, abrirla antes de crear la tarea y vincularla al identificador creado. El registro de tiempo no es opcional.
 
 ### 5. Mostrar y confirmar
 
