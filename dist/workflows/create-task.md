@@ -4,7 +4,7 @@
 
 1. `setup.completo = true`.
 2. `doctor.ps1` en verde.
-3. Permiso `crear` vigente sobre la lista destino.
+3. Permiso `crear` vigente sobre la lista destino, confirmado con `scripts/check-write.ps1`.
 4. La lista existe y pertenece a un área declarada.
 
 Si falta cualquiera, no se crea.

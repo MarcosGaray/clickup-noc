@@ -40,6 +40,7 @@ Cuando aplique una regla del proyecto, decilo: "aplicando la skill del proyecto 
 | Auditar el espacio | `workflows/audit.md` |
 | Registrar tiempo | `workflows/track-time.md` |
 | Verificar por MCP y dejar evidencia | `workflows/verify-mcp.md` |
+| Saber si puedo escribir | `scripts/check-write.ps1` |
 | Proponer un cambio a esta skill | `workflows/propose-change.md` |
 | Actualizar el motor | `workflows/update-engine.md` |
 | Entender una regla | `rules/<archivo>.md` |
@@ -102,11 +103,13 @@ Al inicio de la primera operación de una sesión, si `state.setup.completo` es 
 
 ```
 1. doctor.ps1                    -> debe estar en verde
-2. Test-ClickUpGrant             -> lista + operación
+2. scripts\check-write.ps1 -Json -> permitido o denegado
 3. Mostrar al usuario qué se va a hacer
 4. Ejecutar
 5. Verificar el resultado con una lectura puntual
 ```
+
+La compuerta es la misma para MCP y para API: la herramienta MCP no consulta `grants.json` por su cuenta. Sin hook pre-tool del cliente, `check-write.ps1` es precondición verificable y evidencia, no intercepción.
 
 Si falta cualquiera de los pasos, no se escribe.
 

@@ -18,6 +18,8 @@ Operaciones: `crear`, `actualizar`, `cerrar`, `comentar`, `time_tracking`, `arch
 
 Sin permiso: lectura. No hay permisos implícitos por área, por rol ni por "ya lo hizo antes".
 
+La compuerta es una sola para todos los canales. Antes de mutar por MCP o por API se ejecuta `scripts/check-write.ps1` para el destino y la operación; el canal no exime la verificación.
+
 ## GRD-03 · Área propia y área ajena
 
 - **Propia:** las áreas declaradas por el usuario como suyas. Se escribe con permiso.

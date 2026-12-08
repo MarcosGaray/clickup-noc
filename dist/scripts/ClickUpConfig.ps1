@@ -499,10 +499,14 @@ function Test-ClickUpSensitiveTarget {
     return $false
 }
 
-function Assert-ClickUpWriteAllowed {
+function Get-ClickUpWriteDecision {
     <#
     .SYNOPSIS
-        Puerta de escritura. Lanza excepción si no corresponde.
+        Decide si una escritura está permitida, sin lanzar excepción.
+    .DESCRIPTION
+        Fuente única de la compuerta, independiente del canal. No usa red y no
+        modifica archivos. Códigos: OK, INVALID_INPUT, SETUP_INCOMPLETE,
+        SENSITIVE, DESTRUCTIVE_UNCONFIRMED y NO_GRANT.
     #>
     param(
         [string]$ListId,
@@ -515,23 +519,44 @@ function Assert-ClickUpWriteAllowed {
     )
 
     $target = if ($TargetId) { $TargetId } else { $ListId }
-    if (-not $target) { throw 'Falta el destino: usá -TargetId (o -ListId para listas).' }
+
+    $decision = [ordered]@{
+        allowed     = $false
+        code        = 'INVALID_INPUT'
+        target      = [string]$target
+        target_type = $TargetType
+        operation   = $Operation
+        scope       = ''
+        grant_id    = ''
+        expires     = ''
+        message     = ''
+    }
+
+    if (-not $target) {
+        $decision.message = 'Falta el destino: usá -TargetId (o -ListId para listas).'
+        return [pscustomobject]$decision
+    }
 
     if (-not (Test-ClickUpSetupComplete)) {
-        throw 'La configuración no está completa. Solo se permite la entrevista de configuración.'
+        $decision.code = 'SETUP_INCOMPLETE'
+        $decision.message = 'La configuración no está completa. Solo se permite la entrevista de configuración.'
+        return [pscustomobject]$decision
     }
 
     if (Test-ClickUpSensitiveTarget -Id $target) {
-        throw "El destino $target está declarado como zona restringida. No se escribe ni se modifica."
+        $decision.code = 'SENSITIVE'
+        $decision.message = "El destino $target está declarado como zona restringida. No se escribe ni se modifica."
+        return [pscustomobject]$decision
     }
 
     if ($Operation -in @('archivar', 'eliminar') -and -not $ConfirmDestructive) {
-        throw "La operación '$Operation' exige confirmación explícita en el momento de la acción."
+        $decision.code = 'DESTRUCTIVE_UNCONFIRMED'
+        $decision.message = "La operación '$Operation' exige confirmación explícita en el momento de la acción."
+        return [pscustomobject]$decision
     }
 
     $doc = Get-ClickUpGrantsDocument
     $now = Get-Date
-    $found = $false
 
     foreach ($g in @(Get-Prop $doc 'grants' @())) {
         $grantTarget = Get-ClickUpGrantTarget -Grant $g
@@ -551,14 +576,40 @@ function Assert-ClickUpWriteAllowed {
 
         $ops = @(Get-Prop $g 'operaciones' @())
         if ($ops -contains $Operation) {
-            $found = $true
-            break
+            $decision.allowed = $true
+            $decision.code = 'OK'
+            $decision.scope = [string](Get-Prop $g 'alcance' '')
+            $decision.grant_id = [string](Get-Prop $g 'id' '')
+            $decision.expires = [string](Get-Prop $g 'vigencia' '')
+            $decision.message = 'Permitido.'
+            return [pscustomobject]$decision
         }
     }
 
-    if (-not $found) {
-        throw "Sin permiso para '$Operation' sobre $TargetType $target. Pedí autorización y registrala con Add-ClickUpGrant."
-    }
+    $decision.code = 'NO_GRANT'
+    $decision.message = "Sin permiso para '$Operation' sobre $TargetType $target. Pedí autorización y registrala con Add-ClickUpGrant."
+    return [pscustomobject]$decision
+}
+
+function Assert-ClickUpWriteAllowed {
+    <#
+    .SYNOPSIS
+        Puerta de escritura. Lanza excepción si no corresponde.
+    .DESCRIPTION
+        Envoltorio de Get-ClickUpWriteDecision. No escribe en la salida.
+    #>
+    param(
+        [string]$ListId,
+        [string]$TargetId,
+        [ValidateSet('list', 'doc')][string]$TargetType = 'list',
+        [Parameter(Mandatory = $true)]
+        [ValidateSet('crear', 'actualizar', 'cerrar', 'comentar', 'time_tracking', 'documentar', 'archivar', 'eliminar')]
+        [string]$Operation,
+        [switch]$ConfirmDestructive
+    )
+
+    $decision = Get-ClickUpWriteDecision @PSBoundParameters
+    if (-not $decision.allowed) { throw $decision.message }
 }
 
 function Add-ClickUpGrant {

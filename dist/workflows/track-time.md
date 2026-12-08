@@ -24,7 +24,8 @@ El agente registra **localmente** y envía **entradas manuales** por API.
    - Sí: no registrar. Avisar que duplicaría el cómputo.
 3. ¿Activo en otra tarea?
    - No tocarlo. Registrar local igual.
-4. Abrir la entrada local.
+4. Compuerta: check-write.ps1 -TargetId <lista> -Operation time_tracking -Json
+5. Abrir la entrada local.
 ```
 
 ## Comandos

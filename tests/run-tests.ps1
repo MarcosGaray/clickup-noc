@@ -478,6 +478,108 @@ try {
     }
 
     Write-Host ''
+    Write-Host 'Compuerta de escritura'
+
+    Test-Case 'la decisión distingue permitido y denegado sin lanzar excepción' {
+        Add-ClickUpGrant -ListId 'GATE' -Operations @('crear') -Scope 'propia' -Motive 'test' -GrantedBy 'test'
+
+        $ok = Get-ClickUpWriteDecision -ListId 'GATE' -Operation 'crear'
+        Assert-True $ok.allowed 'debería permitir'
+        Assert-Equal 'OK' $ok.code 'código'
+        Assert-Equal 'propia' $ok.scope 'alcance'
+
+        $denied = Get-ClickUpWriteDecision -ListId 'GATE' -Operation 'actualizar'
+        Assert-True (-not $denied.allowed) 'debería denegar'
+        Assert-Equal 'NO_GRANT' $denied.code 'código'
+    }
+
+    Test-Case 'la decisión marca zona restringida' {
+        $profilePath = Join-Path $env:CLICKUP_NOC_HOME 'profile.json'
+        $original = [System.IO.File]::ReadAllText($profilePath, [System.Text.Encoding]::UTF8)
+        $profile = Read-JsonFile $profilePath
+        $profile | Add-Member -NotePropertyName 'sensitive' -NotePropertyValue @([pscustomobject]@{ id = 'ZONA'; tipo = 'page'; clase = 'credenciales' }) -Force
+        $utf8 = New-Object System.Text.UTF8Encoding($false)
+        [System.IO.File]::WriteAllText($profilePath, ($profile | ConvertTo-Json -Depth 12), $utf8)
+
+        try {
+            $decision = Get-ClickUpWriteDecision -TargetId 'ZONA' -TargetType 'doc' -Operation 'documentar'
+            Assert-Equal 'SENSITIVE' $decision.code 'código'
+            Assert-True (-not $decision.allowed) 'no debe permitir'
+        }
+        finally {
+            [System.IO.File]::WriteAllText($profilePath, $original, $utf8)
+        }
+    }
+
+    Test-Case 'eliminar exige confirmación en la decisión' {
+        Add-ClickUpGrant -ListId 'GATE' -Operations @('eliminar') -Scope 'propia' -Motive 'test' -GrantedBy 'test'
+
+        $without = Get-ClickUpWriteDecision -ListId 'GATE' -Operation 'eliminar'
+        Assert-Equal 'DESTRUCTIVE_UNCONFIRMED' $without.code 'sin confirmación'
+
+        $with = Get-ClickUpWriteDecision -ListId 'GATE' -Operation 'eliminar' -ConfirmDestructive
+        Assert-Equal 'OK' $with.code 'con confirmación'
+    }
+
+    Test-Case 'la configuración incompleta bloquea la decisión' {
+        $statePath = Join-Path $env:CLICKUP_NOC_HOME 'state.json'
+        $state = Read-JsonFile $statePath
+        $state.setup.completo = $false
+        $utf8 = New-Object System.Text.UTF8Encoding($false)
+        [System.IO.File]::WriteAllText($statePath, ($state | ConvertTo-Json -Depth 12), $utf8)
+
+        $decision = Get-ClickUpWriteDecision -ListId 'GATE' -Operation 'crear'
+        Assert-Equal 'SETUP_INCOMPLETE' $decision.code 'código'
+
+        $state.setup.completo = $true
+        [System.IO.File]::WriteAllText($statePath, ($state | ConvertTo-Json -Depth 12), $utf8)
+    }
+
+    Test-Case 'check-write devuelve JSON y código 0 al permitir' {
+        $script = Join-Path $repoRoot 'dist\scripts\check-write.ps1'
+        $output = & $exe -NoProfile -ExecutionPolicy Bypass -File $script -TargetId 'GATE' -Operation 'crear' -Json
+        $code = $LASTEXITCODE
+        $json = (($output -join "`n") | ConvertFrom-Json)
+        Assert-Equal 0 $code 'salida'
+        Assert-Equal $true $json.ok 'ok'
+        Assert-Equal 'OK' $json.results[0].code 'código'
+    }
+
+    Test-Case 'check-write devuelve código 1 al denegar' {
+        $script = Join-Path $repoRoot 'dist\scripts\check-write.ps1'
+        $output = & $exe -NoProfile -ExecutionPolicy Bypass -File $script -TargetId 'GATE' -Operation 'cerrar' -Json
+        $code = $LASTEXITCODE
+        $json = (($output -join "`n") | ConvertFrom-Json)
+        Assert-Equal 1 $code 'salida'
+        Assert-Equal $false $json.ok 'ok'
+        Assert-Equal 'NO_GRANT' $json.results[0].code 'código'
+    }
+
+    Test-Case 'check-write exige todos los destinos permitidos' {
+        Add-ClickUpGrant -ListId 'GATE2' -Operations @('crear') -Scope 'propia' -Motive 'test' -GrantedBy 'test'
+        $script = (Join-Path $repoRoot 'dist\scripts\check-write.ps1').Replace("'", "''")
+        $script = "'$script'"
+
+        & $exe -NoProfile -ExecutionPolicy Bypass -Command "& $script -TargetId GATE,GATE2 -Operation crear -Json" | Out-Null
+        Assert-Equal 0 $LASTEXITCODE 'los dos permitidos'
+
+        & $exe -NoProfile -ExecutionPolicy Bypass -Command "& $script -TargetId GATE,SIN-PERMISO -Operation crear -Json" | Out-Null
+        Assert-Equal 1 $LASTEXITCODE 'uno denegado'
+    }
+
+    Test-Case 'check-write rechaza entradas inválidas con código 2' {
+        $script = Join-Path $repoRoot 'dist\scripts\check-write.ps1'
+        & $exe -NoProfile -ExecutionPolicy Bypass -File $script -Operation 'crear' -Json | Out-Null
+        Assert-Equal 2 $LASTEXITCODE 'sin destino'
+
+        & $exe -NoProfile -ExecutionPolicy Bypass -File $script -TargetId 'GATE' -TaskId 'T1' -Operation 'crear' -Json | Out-Null
+        Assert-Equal 2 $LASTEXITCODE 'destino y tarea a la vez'
+
+        & $exe -NoProfile -ExecutionPolicy Bypass -File $script -TaskId 'T1' -Operation 'crear' -Json | Out-Null
+        Assert-Equal 2 $LASTEXITCODE 'tarea sin resolver lista'
+    }
+
+    Write-Host ''
     Write-Host 'Skills de proyecto'
 
     $projectsBase = Join-Path $tempRoot 'projects'

@@ -4,7 +4,7 @@
 
 1. `setup.completo = true`.
 2. `doctor.ps1` en verde.
-3. Permiso `cerrar` vigente sobre la lista.
+3. Permiso `cerrar` vigente sobre la lista, confirmado con `scripts/check-write.ps1`.
 4. El usuario pidió cerrar, o confirmó que corresponde.
 
 ## Pasos

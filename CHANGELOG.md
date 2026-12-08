@@ -4,6 +4,20 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Versionado se
 
 Tipos de cambio: `motor`, `regla`, `esquema`, `seguridad`, `script`, `docs`.
 
+## [1.7.0] - 2026-12-08
+
+### seguridad
+- Compuerta de escritura única: `Get-ClickUpWriteDecision` decide sin canal, sin red y sin excepciones; `Assert-ClickUpWriteAllowed` pasa a ser su envoltorio.
+- `check-write.ps1`: contrato JSON, salida 0/1/2, varios destinos y `-ResolveTaskList` opcional para resolver la lista desde una tarea.
+- Regla `AUTH-04`: la compuerta se consulta antes de mutar por MCP. Manifiesto de reglas 1.4.0.
+
+### script
+- `check-write.ps1` nuevo. No lee ni escribe la configuración; solo decide.
+
+### docs
+- SKILL.md, GRD-02 y los flujos de crear, cerrar y registrar tiempo usan la compuerta real. Se elimina la referencia a `Test-ClickUpGrant`, que no existía.
+- Se declara el límite: sin hook pre-tool del cliente la compuerta es precondición y evidencia, no intercepción.
+
 ## [1.6.0] - 2026-12-05
 
 ### motor

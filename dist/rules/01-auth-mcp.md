@@ -1,6 +1,6 @@
 # Autenticación por MCP
 
-> Reglas `AUTH-01` a `AUTH-03`.
+> Reglas `AUTH-01` a `AUTH-04`.
 
 ## AUTH-01 · El MCP es el canal primario
 
@@ -25,3 +25,11 @@ Si el usuario autenticado no es el que configura la skill, se avisa antes de con
 Si el MCP no está disponible pero hay token de API validado, la skill opera por API. Nunca por los dos a la vez para la misma operación.
 
 Si no hay ninguno de los dos, la skill queda en modo lectura y lo informa.
+
+## AUTH-04 · Compuerta antes de mutar por MCP
+
+Antes de crear, actualizar, cerrar, comentar, documentar, registrar tiempo, archivar o eliminar por MCP, se ejecuta `scripts/check-write.ps1` con el destino y la operación.
+
+La herramienta MCP no consulta `grants.json`: el cliente lo hace con un hook pre-tool o el agente ejecuta la compuerta antes de la llamada. Un resultado denegado detiene la operación; uno permitido no reemplaza la confirmación de `GRD-04` ni la verificación posterior.
+
+Sin hook del cliente, la compuerta es precondición verificable y evidencia, no intercepción. Omitirla es violar `GRD-02`.

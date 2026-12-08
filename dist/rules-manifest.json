@@ -1,6 +1,6 @@
 {
-  "version": "1.3.0",
-  "generated": "2026-12-04",
+  "version": "1.4.0",
+  "generated": "2026-12-08",
   "rules": [
     { "id": "GRD-01", "file": "rules/00-principles.md", "title": "Sin acciones proactivas", "immutable": true, "since": "1.0.0" },
     { "id": "GRD-02", "file": "rules/00-principles.md", "title": "Escritura solo con permiso", "immutable": true, "since": "1.0.0" },
@@ -13,6 +13,7 @@
     { "id": "AUTH-01", "file": "rules/01-auth-mcp.md", "title": "El MCP es el canal primario", "immutable": false, "since": "1.0.0" },
     { "id": "AUTH-02", "file": "rules/01-auth-mcp.md", "title": "Identidad antes de operar", "immutable": true, "since": "1.0.0" },
     { "id": "AUTH-03", "file": "rules/01-auth-mcp.md", "title": "MCP o API, nunca los dos para la misma operación", "immutable": false, "since": "1.0.0" },
+    { "id": "AUTH-04", "file": "rules/01-auth-mcp.md", "title": "Compuerta antes de mutar por MCP", "immutable": true, "since": "1.4.0" },
 
     { "id": "API-01", "file": "rules/02-auth-api.md", "title": "El token no es un privilegio de rol", "immutable": false, "since": "1.0.0" },
     { "id": "API-02", "file": "rules/02-auth-api.md", "title": "Ubicación del token", "immutable": true, "since": "1.0.0" },

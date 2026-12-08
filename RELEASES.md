@@ -4,6 +4,7 @@ Cambios que se ven al usar la skill. El detalle técnico está en [CHANGELOG.md]
 
 | Versión | Fecha | Lo más importante |
 |---|---|---|
+| 1.7.0 | 2026-12-08 | Compuerta de escritura única para MCP y API |
 | 1.6.0 | 2026-12-05 | Repo auto-trackeado, agentes genéricos y aviso de actualizaciones |
 | 1.5.0 | 2026-12-05 | Instalación en otros agentes desde la configuración |
 | 1.4.1 | 2026-12-05 | Bienvenida, cierre y esta página |
@@ -14,6 +15,12 @@ Cambios que se ven al usar la skill. El detalle técnico está en [CHANGELOG.md]
 | 1.2.0 | 2026-12-04 | Registro de tiempo local |
 | 1.1.0 | 2026-12-04 | Skills por proyecto |
 | 1.0.0 | 2026-12-04 | Versión inicial |
+
+## v1.7.0
+
+- La compuerta de escritura es una sola para MCP y API: `scripts/check-write.ps1` responde permitido o denegado antes de mutar.
+- Un permiso denegado detiene la operación; uno permitido no reemplaza la confirmación para eliminar o archivar.
+- Sin hook del cliente, la compuerta es precondición y evidencia, no intercepción. Aplica a todos los canales.
 
 ## v1.6.0
 
